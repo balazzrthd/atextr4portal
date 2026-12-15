@@ -1487,6 +1487,8 @@
       if (!state.isAdmin) return;
       const files = Array.from(fileList || []);
       let added = 0;
+      let apiUploaded = 0;
+      let apiFailed = false;
       for (const file of files) {
         const ext = (file.name.split('.').pop() || '').toLowerCase();
         if (!ALLOWED_UPLOAD_EXTENSIONS.includes(ext)) {
@@ -1501,10 +1503,23 @@
           uploadedBy: state.adminLabel || 'Admin', updatedAt: Date.now(), blob: file
         });
         added++;
+        if (typeof uploadFile === 'function') {
+          try {
+            await uploadFile(file);
+            apiUploaded++;
+          } catch (err) {
+            apiFailed = true;
+            showToast(`Szerver feltöltési hiba (${file.name}): ${err.message || 'ellenőrizd a tokent'}`, 'error');
+          }
+        }
       }
       if (added > 0) {
         await refreshData();
-        showToast(`${added} fájl sikeresen feltöltve!`, 'success');
+        if (apiUploaded > 0 && !apiFailed) {
+          showToast(`${added} fájl feltöltve (szerveren is szinkronizálva)!`, 'success');
+        } else {
+          showToast(`${added} fájl sikeresen feltöltve helyben!`, 'success');
+        }
       }
     }
 
@@ -1569,7 +1584,6 @@
         }
         body.appendChild(wrap);
       } else {
-        // Fallback: try extracting readable ASCII/UTF-8 snippets for Office/archive/unknown files so materials are still previewable
         const rawText = await extractReadableTextFromRecord(rec);
         if (rawText && rawText.trim().length > 20) {
           const box = document.createElement('div');
@@ -1824,7 +1838,6 @@
       }
       flushQA();
 
-      // Extract "Fogalom: definíció" or "Fogalom - magyarázat" pairs from content
       for (const rawLine of rawLines) {
         if (/^(?:k[eé]rd[eé]s|v[aá]lasz|question|answer)\s*[:\-–]/i.test(rawLine)) continue;
         const defMatch = rawLine.match(/^(?:[\-–—•*\d\.\)\s]*)([A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9][^:\-–]{2,65}?)\s*(?::|–|—)\s*([^\n]{8,240})$/);
@@ -1837,7 +1850,6 @@
         }
       }
 
-      // Extract factual sentences from document body (no generic filename fallback)
       const sentences = cleanText
         .replace(/\n+/g, ' ')
         .split(/(?<=[.!?])\s+/)
@@ -1915,7 +1927,6 @@
         const bytes = new Uint8Array(buf);
         const decoder = new TextDecoder('utf-8', { fatal: false });
         const decoded = decoder.decode(bytes);
-        // Extract XML text nodes if DOCX/XLSX-like zip, otherwise printable runs
         const xmlMatches = Array.from(decoded.matchAll(/<(?:w:t|t|text)[^>]*>([^<]+)<\/(?:w:t|t|text)>/g)).map(m => m[1]);
         if (xmlMatches.length >= 3) {
           return xmlMatches.join(' ').replace(/\s+/g, ' ').trim();
@@ -1950,7 +1961,6 @@
           items.push(...extractItemsFromDocumentText(text, meta.fileName));
         }
       }
-
 
       return { items, scannedFiles, readableFiles, subjectCount: subjectIds.length };
     }
@@ -2187,6 +2197,51 @@
       document.getElementById('adminUploadCancel').onclick = () => document.getElementById('adminUploadModal').classList.add('hidden');
       document.getElementById('previewCloseBtn').onclick = () => document.getElementById('previewModal').classList.add('hidden');
 
+      document.getElementById('folderModalForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!state.isAdmin) return;
+        const name = document.getElementById('folderNameInput').value.trim();
+        if (!name) return;
+
+        await dbPut(STORE_FOLDERS, {
+          id: generateId('fld'),
+          subjectId: pendingFolderContext.subjectId,
+          category: pendingFolderContext.category,
+          parentFolderId: pendingFolderContext.parentFolderId || null,
+          name,
+          createdAt: Date.now()
+        });
+
+        let apiOk = false;
+        if (typeof createFolder === 'function') {
+          try {
+            await createFolder(name);
+            apiOk = true;
+          } catch (err) {
+            showToast(`Szerver mappahiba: ${err.message || 'ellenőrizd a tokent'}`, 'error');
+          }
+        }
+
+        document.getElementById('folderModal').classList.add('hidden');
+        await refreshData();
+        showToast(apiOk ? 'Mappa létrehozva (szerveren is)!' : 'Mappa létrehozva helyben.', apiOk ? 'success' : 'info');
+      };
+
+      document.getElementById('adminUploadForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!state.isAdmin) return;
+        const subjectId = document.getElementById('uploadSubjectSelect').value;
+        const folder = document.getElementById('uploadFolderSelect').value;
+        const folderId = document.getElementById('uploadSubfolderSelect').value || null;
+        const files = document.getElementById('adminUploadFilesInput').files;
+        if (!subjectId) {
+          showToast('Válassz tantárgyat a feltöltéshez.', 'error');
+          return;
+        }
+        await handleBankFileUpload(subjectId, files, folder, folderId);
+        document.getElementById('adminUploadModal').classList.add('hidden');
+      };
+
       document.getElementById('headerPracticeTestBtn').onclick = openPracticeTestModal;
       document.getElementById('practiceTestTriggerBtn').onclick = openPracticeTestModal;
       document.getElementById('ptCloseBtn').onclick = () => document.getElementById('practiceTestModal').classList.add('hidden');
@@ -2196,79 +2251,4 @@
       document.getElementById('ptScopeSelect').onchange = updatePtPoolInfo;
       document.getElementById('ptSourceSelect').onchange = updatePtPoolInfo;
 
-      document.getElementById('ptSetupForm').onsubmit = async (e) => {
-        e.preventDefault();
-        const scope = document.getElementById('ptScopeSelect').value;
-        const source = document.getElementById('ptSourceSelect').value;
-        const count = Number(document.getElementById('ptCountInput').value) || 10;
-        const { items } = await collectPracticeTestPool(scope, source);
-        const questions = buildQuestionsFromExtractedItems(items, count);
-        if (!questions.length) return;
-        state.practiceTest.questions = questions;
-        state.practiceTest.answers = questions.map(q => (q.type === 'mc' ? null : ''));
-        state.practiceTest.currentIndex = 0;
-        document.getElementById('ptSetupForm').classList.add('hidden');
-        document.getElementById('ptRunner').classList.remove('hidden');
-        renderPtQuestion();
-      };
-
-      document.getElementById('ptPrevBtn').onclick = () => {
-        saveCurrentPtAnswer();
-        if (state.practiceTest.currentIndex > 0) { state.practiceTest.currentIndex -= 1; renderPtQuestion(); }
-      };
-      document.getElementById('ptNextBtn').onclick = () => {
-        saveCurrentPtAnswer();
-        if (state.practiceTest.currentIndex < state.practiceTest.questions.length - 1) { state.practiceTest.currentIndex += 1; renderPtQuestion(); }
-      };
-      document.getElementById('ptFinishBtn').onclick = () => finishPracticeTest(false);
-    });
-  </script>
-  <script>
-  const API_BASE = "https://atextr4-api.onrender.com";
-
-  function setToken(token) {
-    sessionStorage.setItem("atextr4_token", (token || "").trim());
-  }
-
-  function getToken() {
-    return sessionStorage.getItem("atextr4_token") || "";
-  }
-
-  document.getElementById("saveTokenBtn")?.addEventListener("click", () => {
-    const val = document.getElementById("apiTokenInput")?.value || "";
-    setToken(val);
-    alert("Token elmentve erre a munkamenetre.");
-  });
-
-  async function createFolder(name) {
-    const res = await fetch(`${API_BASE}/api/folders`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${getToken()}`,
-      },
-      body: JSON.stringify({ name }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Mappalétrehozási hiba");
-    return data;
-  }
-
-  async function uploadFile(file) {
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const res = await fetch(`${API_BASE}/api/upload`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${getToken()}`,
-      },
-      body: formData,
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Feltöltési hiba");
-    return data;
-  }
-</script>
-</body>
-</html>
+      document.getElementById('ptSetup
