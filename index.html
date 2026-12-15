@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tanulói archívum 🤫</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1605,6 +1606,12 @@
       });
     }
 
+    function isXmlNoiseText(s = '') {
+      const t = s.trim();
+      if (!t) return true;
+      return /^(word\/|ppt\/|xl\/|rels\/|\[Content_Types\]|docProps\/|theme\/|styles|settings|numbering|fontTable|webSettings|customXml|http:\/\/|https:\/\/|schemas\.openxmlformats|schemas\.microsoft|w:|a:|r:|mc:|ve:|o:|v:|xmlns|FlateDecode|endobj|obj|xref|trailer)/i.test(t);
+    }
+
     async function extractReadableTextFromRecord(rec) {
       if (!rec) return '';
       const lower = (rec.fileName || rec.title || '').toLowerCase();
@@ -1620,8 +1627,10 @@
       const provider = getAiProvider();
       const isPdf = lower.endsWith('.pdf') || (rec.mimeType || '').includes('pdf');
       const isImage = (rec.mimeType || '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(lower);
+      const isDocx = lower.endsWith('.docx') || (rec.mimeType || '').includes('wordprocessingml');
+      const isZipLike = isDocx || /\.(xlsx|pptx|zip)$/i.test(lower);
 
-      // Ha van Gemini kulcs és PDF/kép, az AI közvetlenül beolvassa a fájlt
+      // 1. Ha van Gemini kulcs és PDF/kép, az AI közvetlenül beolvassa a fájlt
       if ((provider === 'gemini' || provider === 'auto') && key && key.startsWith('AIza') && (isPdf || isImage) && rec.blob.size <= 15 * 1024 * 1024) {
         try {
           const b64 = await blobToBase64(rec.blob);
@@ -1642,10 +1651,52 @@
           });
           const data = await res.json();
           const parsed = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-          if (res.ok && parsed && parsed.length > 20) return parsed.slice(0, 12000);
+          if (res.ok && parsed && parsed.length > 20) return parsed.slice(0, 14000);
         } catch {}
       }
 
+      // 2. Valódi DOCX / XLSX / PPTX / ZIP kicsomagolás JSZip-pel
+      if (isZipLike && typeof window.JSZip !== 'undefined') {
+        try {
+          const buf = await rec.blob.arrayBuffer();
+          const zip = await window.JSZip.loadAsync(buf);
+          const xmlParser = new DOMParser();
+          const parts = [];
+
+          if (isDocx) {
+            const docXml = await zip.file('word/document.xml')?.async('string');
+            const extraNames = Object.keys(zip.files).filter(n =>
+              /^word\/(header|footer|footnotes|endnotes)\d*\.xml$/i.test(n)
+            );
+            const targets = [docXml, ...(await Promise.all(extraNames.map(n => zip.file(n).async('string'))))].filter(Boolean);
+            for (const xmlStr of targets) {
+              const doc = xmlParser.parseFromString(xmlStr, 'application/xml');
+              const paras = Array.from(doc.getElementsByTagName('*')).filter(el => el.localName === 'p');
+              for (const p of paras) {
+                const runs = Array.from(p.getElementsByTagName('*'))
+                  .filter(el => el.localName === 't' || el.localName === 'delText')
+                  .map(el => el.textContent || '');
+                const line = runs.join('').replace(/\s+/g, ' ').trim();
+                if (line && !isXmlNoiseText(line)) parts.push(line);
+              }
+            }
+          } else {
+            const xmlFiles = Object.keys(zip.files).filter(n =>
+              /\.(xml|txt|md|csv)$/i.test(n) && !/(rels|theme|styles|settings|fontTable|props|Content_Types)/i.test(n)
+            );
+            for (const name of xmlFiles.slice(0, 20)) {
+              const raw = await zip.file(name).async('string');
+              const cleaned = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+              if (cleaned.length > 10 && !isXmlNoiseText(cleaned)) parts.push(cleaned);
+            }
+          }
+
+          const joined = parts.join('\n').trim();
+          if (joined.length >= 15) return joined.slice(0, 14000);
+        } catch {}
+      }
+
+      // 3. Fallback PDF / szöveg kinyerés (szigorú XML/ZIP zaj-szűréssel)
       try {
         const buf = await rec.blob.arrayBuffer();
         const bytes = new Uint8Array(buf);
@@ -1655,19 +1706,17 @@
           const pdfParts = [];
           for (const m of decoded.matchAll(/\(([^()\\]{2,260})\)/g)) {
             const cleaned = m[1].replace(/\\([nrt()\\])/g, ' ').replace(/[^\x20-\x7EÁÉÍÓÖŐÚÜŰáéíóöőúüű]/g, ' ').trim();
-            if (cleaned.length >= 4 && !/^(Helvetica|Arial|Times|Courier|Font|obj|endobj|stream)/i.test(cleaned)) {
+            if (cleaned.length >= 4 && !isXmlNoiseText(cleaned) && !/^(Helvetica|Arial|Times|Courier|Font|obj|endobj|stream)/i.test(cleaned)) {
               pdfParts.push(cleaned);
             }
           }
           if (pdfParts.length >= 3) return pdfParts.slice(0, 300).join(' ');
         }
 
-        const xmlMatches = Array.from(decoded.matchAll(/<(?:w:t|t|text)[^>]*>([^<]+)<\/(?:w:t|t|text)>/g)).map(m => m[1]);
+        const xmlMatches = Array.from(decoded.matchAll(/<(?:w:t|t)[^>]*>([^<]+)<\/(?:w:t|t)>/g))
+          .map(m => m[1].trim())
+          .filter(t => t.length > 0 && !isXmlNoiseText(t));
         if (xmlMatches.length >= 3) return xmlMatches.join(' ').replace(/\s+/g, ' ').trim();
-
-        const runs = decoded.match(/[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9][A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9 ,.;:?!()\-–—/]{12,}/g) || [];
-        const filtered = runs.filter(r => !/obj|endobj|stream|xref|trailer|FlateDecode/i.test(r));
-        if (filtered.length >= 2) return filtered.slice(0, 200).join('\n');
       } catch {}
 
       return fallbackMetaText;
@@ -1806,7 +1855,7 @@
       // 5. Helyi tartalék (csak ha nincs kulcs / local mód)
       let chunks = docs
         .flatMap(d => d.text.split(/(?<=[.!?])\s+|\n+/).map(s => ({ s: s.trim(), src: d.fileName })))
-        .filter(x => x.s.length >= 12 && x.s.length <= 260);
+        .filter(x => x.s.length >= 12 && x.s.length <= 260 && !isXmlNoiseText(x.s));
 
       if (!chunks.length) {
         chunks = docs.map(d => ({
