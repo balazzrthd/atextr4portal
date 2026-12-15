@@ -1808,8 +1808,18 @@
 
     function validateAndRepairExamQuestions(questions, fallbackSource = 'Feltöltött dokumentum') {
       const list = Array.isArray(questions) ? questions : [];
-      return list.map((rawQ, idx) => {
-        const cleanQuestion = stripMetaLanguage(rawQ.question || '') || 'Szakmai vizsgakérdés';
+      const cleaned = [];
+
+      for (let idx = 0; idx < list.length; idx++) {
+        const rawQ = list[idx] || {};
+        const rawQuestion = String(rawQ.question || '').trim();
+        const cleanQuestion = stripMetaLanguage(rawQuestion);
+
+        // Tiltott placeholder / tartalom nélküli kérdések eldobása
+        if (!cleanQuestion || cleanQuestion.length < 6 || /^szakmai vizsgakérdés$/i.test(cleanQuestion)) {
+          continue;
+        }
+
         const rawCorrect =
           rawQ.correctAnswer ||
           (Array.isArray(rawQ.options) ? rawQ.options.find(o => o.isCorrect)?.text : '') ||
@@ -1846,7 +1856,7 @@
           }
         }
 
-        const rot = idx % 4;
+        const rot = cleaned.length % 4;
         const combined = [correctText, ...distractors.slice(0, 3)];
         const rotated = combined.map((_, k) => combined[(k + rot) % combined.length]);
         const correctIndex = rotated.indexOf(correctText);
@@ -1856,16 +1866,19 @@
           cleanExplanation = `Helyes válasz: ${correctText}.`;
         }
 
-        return {
-          id: rawQ.id || `exam-v12-${idx}`,
+        cleaned.push({
+          id: rawQ.id || `exam-v13-${cleaned.length}`,
           question: cleanQuestion,
           domain,
           options: rotated.map((text, i) => ({ text, isCorrect: i === correctIndex })),
           correctAnswer: correctText,
           explanation: cleanExplanation,
           source: rawQ.source || fallbackSource
-        };
-      });
+        });
+      }
+
+      return cleaned;
+    });
     }
 
     function buildVetPrompt(docs, count, level) {
@@ -1989,6 +2002,15 @@
 
       for (let i = 0; i < rawLines.length; i++) {
         const cur = rawLines[i];
+        const inlineMatch = cur.line.match(/^(?:[A-D]\.\s*[-–—]?\s*)?(.+?\?)\s+(.+)$/);
+        if (inlineMatch && inlineMatch[1].trim().length >= 8 && inlineMatch[2].trim().length >= 2) {
+          qaPairs.push({
+            question: inlineMatch[1].trim(),
+            answer: inlineMatch[2].trim(),
+            source: cur.src
+          });
+          continue;
+        }
         let qText = null;
         for (const pat of questionPatterns) {
           const m = cur.line.match(pat);
@@ -2004,12 +2026,12 @@
             if (/^(?:\d+[.)\s-]+)?[^?]+\?\s*$/.test(nxt)) break;
             if (/^(?:válasz|answer|megoldás|helyes)\s*[:\-]/i.test(nxt)) {
               answerParts.push(nxt.replace(/^(?:válasz|answer|megoldás|helyes)\s*[:\-]\s*/i, '').trim());
-            } else if (answerParts.length === 0 && nxt.length >= 4 && nxt.length <= 240) {
+            } else if (answerParts.length === 0 && nxt.length >= 2 && nxt.length <= 240) {
               answerParts.push(nxt);
             }
           }
           const ans = answerParts.join(' ').trim();
-          if (ans.length >= 3) {
+          if (ans.length >= 2) {
             qaPairs.push({ question: qText, answer: ans, source: cur.src });
           }
         }
