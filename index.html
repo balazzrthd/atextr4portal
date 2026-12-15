@@ -657,7 +657,7 @@
           <div class="flex justify-end gap-2 pt-1">
             <button type="button" id="ptCancelBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-stone-100 cursor-pointer">Mégse</button>
             <button id="ptStartBtn" type="submit" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white cursor-pointer">
-              AI Próbateszt generálása
+              Teszt indítása
             </button>
           </div>
         </form>
@@ -1118,6 +1118,37 @@
               document.getElementById('sidebarBackdrop').classList.add('hidden');
             };
             semWrap.appendChild(semBtn);
+
+            if (isSemActive) {
+              const catWrap = document.createElement('div');
+              catWrap.className = 'ml-3 pl-2.5 border-l border-amber-300/80 space-y-1 py-0.5';
+              [
+                { key: 'materials', label: 'Tananyagok' },
+                { key: 'question_banks', label: 'Kérdésbankok' }
+              ].forEach(cat => {
+                const isCatActive = state.selectedFolder === cat.key;
+                const catBtn = document.createElement('button');
+                catBtn.type = 'button';
+                catBtn.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  isCatActive ? 'bg-rose-900 text-amber-200' : 'text-slate-500 hover:bg-stone-100 hover:text-slate-900'
+                }`;
+                catBtn.textContent = cat.label;
+                catBtn.onclick = () => {
+                  state.selectedYear = year;
+                  state.selectedSemester = sem;
+                  state.selectedFolder = cat.key;
+                  state.selectedSubjectId = null;
+                  state.selectedSubfolderId = null;
+                  state.searchQuery = '';
+                  document.getElementById('searchInput').value = '';
+                  renderAll();
+                  document.getElementById('sidebar').classList.add('-translate-x-full');
+                  document.getElementById('sidebarBackdrop').classList.add('hidden');
+                };
+                catWrap.appendChild(catBtn);
+              });
+              semWrap.appendChild(catWrap);
+            }
           });
           group.appendChild(semWrap);
         }
@@ -1320,14 +1351,63 @@
           <p class="text-xs text-slate-500">${escapeHtml(bank.fileName)} • ${formatBytes(bank.size)} • ${formatDate(bank.updatedAt)}</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
+          <button type="button" data-preview="${bank.id}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-stone-100 text-slate-800 border border-stone-300 text-xs font-bold cursor-pointer">Megnyitás</button>
           <button type="button" data-download="${bank.id}" class="px-3 py-1.5 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 text-xs font-bold cursor-pointer">Letöltés</button>
           ${state.isAdmin ? `<button type="button" data-delete="${bank.id}" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer">Törlés</button>` : ''}
         </div>
       `;
+      card.querySelector('[data-preview]').onclick = () => previewBankFile(bank.id);
       card.querySelector('[data-download]').onclick = () => downloadBankFile(bank.id);
       const delBtn = card.querySelector('[data-delete]');
-      if (delBtn) delBtn.onclick = () => deleteBankFile(bank.id);
+      if (delBtn) delBtn.onclick = (e) => { e.stopPropagation(); deleteBankFile(bank.id); };
       return card;
+    }
+
+    let currentPreviewId = null;
+    async function previewBankFile(id) {
+      const rec = await dbGet(STORE_BANKS, id);
+      if (!rec || !rec.blob) {
+        showToast('A fájl tartalma nem érhető el helyben.', 'error');
+        return;
+      }
+      currentPreviewId = id;
+      if (state.previewObjectUrl) {
+        URL.revokeObjectURL(state.previewObjectUrl);
+        state.previewObjectUrl = null;
+      }
+      const modal = document.getElementById('previewModal');
+      const titleEl = document.getElementById('previewTitle');
+      const metaEl = document.getElementById('previewMeta');
+      const bodyEl = document.getElementById('previewBody');
+      const dlBtn = document.getElementById('previewDownloadBtn');
+
+      titleEl.textContent = rec.title || rec.fileName;
+      metaEl.textContent = `${rec.fileName} • ${formatBytes(rec.size)} • ${rec.mimeType || ''}`;
+      dlBtn.onclick = () => downloadBankFile(id);
+
+      const lower = (rec.fileName || '').toLowerCase();
+      const mime = (rec.mimeType || '').toLowerCase();
+
+      if (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(lower)) {
+        const url = URL.createObjectURL(rec.blob);
+        state.previewObjectUrl = url;
+        bodyEl.innerHTML = `<img src="${url}" alt="${escapeHtml(rec.fileName)}" class="max-h-[72vh] max-w-full rounded-2xl shadow-md object-contain bg-white" />`;
+      } else if (mime.includes('pdf') || lower.endsWith('.pdf')) {
+        const url = URL.createObjectURL(rec.blob);
+        state.previewObjectUrl = url;
+        bodyEl.innerHTML = `<iframe src="${url}" class="w-full h-[72vh] rounded-2xl border border-stone-200 bg-white"></iframe>`;
+      } else if (mime.startsWith('text/') || /\.(txt|md|csv|json|log)$/i.test(lower)) {
+        const text = await rec.blob.text();
+        bodyEl.innerHTML = `<pre class="w-full max-h-[72vh] overflow-auto p-5 rounded-2xl bg-white border border-stone-200 text-xs sm:text-sm font-mono whitespace-pre-wrap text-slate-800">${escapeHtml(text)}</pre>`;
+      } else {
+        bodyEl.innerHTML = `
+          <div class="text-center space-y-3 py-8">
+            <p class="text-sm font-bold text-slate-800">Ehhez a formátumhoz nincs beépített böngészős előnézet (${escapeHtml(rec.fileName)}).</p>
+            <button type="button" id="previewFallbackDl" class="px-4 py-2.5 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 text-xs font-bold cursor-pointer">Fájl letöltése</button>
+          </div>`;
+        bodyEl.querySelector('#previewFallbackDl').onclick = () => downloadBankFile(id);
+      }
+      modal.classList.remove('hidden');
     }
 
     async function deleteBankFile(id) {
@@ -1512,10 +1592,23 @@
       });
     }
 
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          const idx = res.indexOf(',');
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+    }
+
     async function extractReadableTextFromRecord(rec) {
       if (!rec) return '';
       const lower = (rec.fileName || rec.title || '').toLowerCase();
-      const fallbackMetaText = `Dokumentum: ${rec.title || rec.fileName}. Tantárgy azonosító: ${rec.subjectId || ''}.`;
+      const fallbackMetaText = `Dokumentum: ${rec.title || rec.fileName}.`;
       if (!rec.blob) return fallbackMetaText;
 
       if (rec.mimeType?.startsWith('text/') || /\.(txt|md|json|csv|log)$/i.test(lower)) {
@@ -1523,24 +1616,50 @@
         return txt || fallbackMetaText;
       }
 
+      const key = getAiKey();
+      const provider = getAiProvider();
+      const isPdf = lower.endsWith('.pdf') || (rec.mimeType || '').includes('pdf');
+      const isImage = (rec.mimeType || '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(lower);
+
+      // Ha van Gemini kulcs és PDF/kép, az AI közvetlenül beolvassa a fájlt
+      if ((provider === 'gemini' || provider === 'auto') && key && key.startsWith('AIza') && (isPdf || isImage) && rec.blob.size <= 15 * 1024 * 1024) {
+        try {
+          const b64 = await blobToBase64(rec.blob);
+          const mime = isPdf ? 'application/pdf' : (rec.mimeType || 'image/jpeg');
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { inlineData: { mimeType: mime, data: b64 } },
+                  { text: 'Olvasd be pontosan a dokumentum teljes szövegét és kérdéseit/válaszait magyarul (ha kétnyelvű/angol/latin, tartsd meg a szakkifejezéseket). Ne foglalj össze, másold ki a tényleges tartalmat.' }
+                ]
+              }],
+              generationConfig: { temperature: 0.1 }
+            })
+          });
+          const data = await res.json();
+          const parsed = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (res.ok && parsed && parsed.length > 20) return parsed.slice(0, 12000);
+        } catch {}
+      }
+
       try {
         const buf = await rec.blob.arrayBuffer();
         const bytes = new Uint8Array(buf);
         const decoded = new TextDecoder('latin1').decode(bytes);
 
-        // PDF text operators (...) Tj / TJ
-        if (lower.endsWith('.pdf') || decoded.startsWith('%PDF-')) {
+        if (isPdf || decoded.startsWith('%PDF-')) {
           const pdfParts = [];
-          const parenMatches = decoded.matchAll(/\(([^()\\]{2,220})\)/g);
-          for (const m of parenMatches) {
+          for (const m of decoded.matchAll(/\(([^()\\]{2,260})\)/g)) {
             const cleaned = m[1].replace(/\\([nrt()\\])/g, ' ').replace(/[^\x20-\x7EÁÉÍÓÖŐÚÜŰáéíóöőúüű]/g, ' ').trim();
             if (cleaned.length >= 4 && !/^(Helvetica|Arial|Times|Courier|Font|obj|endobj|stream)/i.test(cleaned)) {
               pdfParts.push(cleaned);
             }
           }
-          if (pdfParts.length >= 3) {
-            return pdfParts.slice(0, 200).join(' ');
-          }
+          if (pdfParts.length >= 3) return pdfParts.slice(0, 300).join(' ');
         }
 
         const xmlMatches = Array.from(decoded.matchAll(/<(?:w:t|t|text)[^>]*>([^<]+)<\/(?:w:t|t|text)>/g)).map(m => m[1]);
@@ -1548,7 +1667,7 @@
 
         const runs = decoded.match(/[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9][A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9 ,.;:?!()\-–—/]{12,}/g) || [];
         const filtered = runs.filter(r => !/obj|endobj|stream|xref|trailer|FlateDecode/i.test(r));
-        if (filtered.length >= 2) return filtered.slice(0, 140).join('\n');
+        if (filtered.length >= 2) return filtered.slice(0, 200).join('\n');
       } catch {}
 
       return fallbackMetaText;
@@ -1585,7 +1704,7 @@
       const corpusText = docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---\n${d.text}`).join('\n\n');
 
       return [
-        `Készíts pontosan ${count} darab, magyar nyelvű, ${levelDesc} feleletválasztós (4 opciós) próbateszt-kérdést KIZÁRÓLAG a mellékelt feltöltött dokumentumok tartalma alapján.`,
+        `Olvasd be és dolgozd fel a mellékelt feltöltött dokumentumokat. Ha a dokumentum már tartalmaz tesztkérdéseket/válaszokat, azokból indulj ki és pontosítsd/egészítsd ki őket; egyébként a dokumentum tényeiből készíts pontosan ${count} darab, magyar nyelvű, ${levelDesc} feleletválasztós (4 opciós) próbateszt-kérdést.`,
         `Szabályok: ne találj ki a dokumentumokban nem szereplő tényeket; minden kérdésnek legyen 1 egyértelműen helyes válasza és 3 szakmailag plauzibilis zavaró opciója; adj rövid állatorvosi magyarázatot (explanation).`,
         `Válaszolj KIZÁRÓLAG érvényes JSON tömb formátumban: [{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]`,
         corpusText
@@ -1676,7 +1795,15 @@
         return { questions: parseAiQuestionsJson(JSON.stringify(list), fallbackSource), engine: 'ChatGPT (GPT-4o mini)' };
       }
 
-      // 4. Helyi intelligens tartalék (ha nincs kulcs megadva)
+      // 4. Ha van kulcs, de az előző ág nem futott le (pl. egyedi provider), jelezzük egyértelműen
+      if (provider === 'gemini' && (!key || !key.startsWith('AIza'))) {
+        throw new Error('Add meg a Gemini API kulcsot (AIza...) a felső sávban.');
+      }
+      if (provider === 'openai' && (!key || !key.startsWith('sk-'))) {
+        throw new Error('Add meg az OpenAI / ChatGPT API kulcsot (sk-...) a felső sávban.');
+      }
+
+      // 5. Helyi tartalék (csak ha nincs kulcs / local mód)
       let chunks = docs
         .flatMap(d => d.text.split(/(?<=[.!?])\s+|\n+/).map(s => ({ s: s.trim(), src: d.fileName })))
         .filter(x => x.s.length >= 12 && x.s.length <= 260);
@@ -1970,7 +2097,13 @@
       document.getElementById('qaModalCancel').onclick = () => document.getElementById('qaModal').classList.add('hidden');
       document.getElementById('adminUploadClose').onclick = () => document.getElementById('adminUploadModal').classList.add('hidden');
       document.getElementById('adminUploadCancel').onclick = () => document.getElementById('adminUploadModal').classList.add('hidden');
-      document.getElementById('previewCloseBtn').onclick = () => document.getElementById('previewModal').classList.add('hidden');
+      document.getElementById('previewCloseBtn').onclick = () => {
+        if (state.previewObjectUrl) {
+          URL.revokeObjectURL(state.previewObjectUrl);
+          state.previewObjectUrl = null;
+        }
+        document.getElementById('previewModal').classList.add('hidden');
+      };
 
       document.getElementById('uploadYearSelect').onchange = () => populateUploadSubjectSelect();
       document.getElementById('uploadSemesterSelect').onchange = () => populateUploadSubjectSelect();
@@ -2033,7 +2166,7 @@
         }
 
         startBtn.disabled = true;
-        startBtn.textContent = 'AI kérdések generálása...';
+        startBtn.textContent = 'Teszt indítása...';
         try {
           const { questions, engine } = await generateQuestionsWithAI(docs, count, level);
           state.practiceTest.questions = questions;
@@ -2096,7 +2229,7 @@
           showToast(`AI generálási hiba: ${err.message}`, 'error');
         } finally {
           startBtn.disabled = false;
-          startBtn.textContent = 'AI Próbateszt generálása';
+          startBtn.textContent = 'Teszt indítása';
         }
       };
     });
