@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tanulói archívum 🤫</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    .drop-active {
+      outline: 2px dashed #881337;
+      outline-offset: -6px;
+      background-color: rgba(136, 19, 55, 0.06);
+    }
+  </style>
+</head>
+<body class="bg-stone-100 text-slate-800 antialiased selection:bg-rose-900 selection:text-amber-100">
+
+  <!-- Értesítési (Toast) konténer -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ==================== 1. BELÉPŐKAPU (3 FÜL) ==================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-rose-950 via-stone-900 to-amber-950 p-4">
+    <div id="authCard" class="w-full max-w-md bg-white/95 backdrop-blur rounded-3xl shadow-2xl border border-amber-200/40 p-6 sm:p-8">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-900 to-rose-700 text-amber-300 flex items-center justify-center shadow-lg shadow-rose-950/40 border border-amber-400/30 mb-3">
+          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-amber-100 text-rose-950 text-xs font-extrabold tracking-wide border border-amber-300/70 mb-2">
+          www.atextr4.hu
+        </span>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Tanulói archívum 🤫</h1>
+      </div>
+
+      <!-- 3 fül: Titkos kód / Bejelentkezés / Regisztráció -->
+      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-stone-100 border border-stone-200 mb-5">
+        <button type="button" id="authTabSecret" class="py-2.5 rounded-xl text-xs font-extrabold bg-rose-950 text-amber-300 shadow-xs transition cursor-pointer">
+          Titkos kód
+        </button>
+        <button type="button" id="authTabLogin" class="py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+          Bejelentkezés
+        </button>
+        <button type="button" id="authTabRegister" class="py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+          Regisztráció
+        </button>
+      </div>
+
+      <!-- Fül 1: Titkos kód -->
+      <form id="secretForm" class="space-y-4">
+        <div>
+          <label for="secretPass" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Titkos belépési kód
+          </label>
+          <div class="relative">
+            <input id="secretPass" type="password" required autocomplete="off" placeholder="Add meg a titkos kódot..."
+              class="w-full px-4 py-3.5 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm pr-11" />
+            <button type="button" id="toggleSecretVis" title="Kód mutatása/elrejtése"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="secretError" class="hidden flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+          <span>Hibás titkos kód! Próbáld újra.</span>
+        </div>
+
+        <button type="submit"
+          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 active:scale-[0.99] text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
+          Belépés titkos kóddal
+        </button>
+      </form>
+
+      <!-- Fül 2: Bejelentkezés -->
+      <form id="loginForm" class="hidden space-y-4">
+        <div>
+          <label for="loginEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Egyetemi e-mail cím (@student.univet.hu)
+          </label>
+          <input id="loginEmail" type="email" required autocomplete="email" placeholder="nev@student.univet.hu"
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm" />
+        </div>
+        <div>
+          <label for="loginPass" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Jelszó
+          </label>
+          <div class="relative">
+            <input id="loginPass" type="password" required autocomplete="current-password" placeholder="Írd be a jelszavad..."
+              class="w-full px-4 py-3.5 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm pr-11" />
+            <button type="button" id="toggleLoginVis" title="Jelszó mutatása/elrejtése"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="loginError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+          <span id="loginErrorText">Hibás e-mail cím vagy jelszó!</span>
+        </div>
+        <button type="submit"
+          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
+          Belépés a portálra
+        </button>
+      </form>
+
+      <!-- Fül 3: Regisztráció -->
+      <form id="registerForm" class="hidden space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="regName" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Teljes név</label>
+            <input id="regName" type="text" required placeholder="pl. Kovács Béla"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
+          </div>
+          <div>
+            <label for="regYear" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Évfolyam</label>
+            <select id="regYear" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm bg-white">
+              <option value="1">1. évfolyam</option>
+              <option value="2">2. évfolyam</option>
+              <option value="3" selected>3. évfolyam</option>
+              <option value="4">4. évfolyam</option>
+              <option value="5">5. évfolyam</option>
+              <option value="6">6. évfolyam</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="regEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Egyetemi e-mail cím *</label>
+          <input id="regEmail" type="email" required placeholder="nev@student.univet.hu"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
+          <p class="text-[11px] text-slate-400 mt-1">Csak a <strong>@student.univet.hu</strong> végződésű címek engedélyezettek.</p>
+        </div>
+        <div>
+          <label for="regPassword" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Jelszó *</label>
+          <input id="regPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Legalább 6 karakter..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
+        </div>
+        <div id="registerError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+          <span id="registerErrorText">Hibás regisztrációs adat.</span>
+        </div>
+        <button type="submit"
+          class="w-full py-3.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 font-extrabold text-sm shadow-md transition cursor-pointer">
+          Regisztráció és belépés
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-slate-200/80 text-center">
+        <p class="text-[11px] text-slate-400">www.atextr4.hu • Állatorvostudományi hallgatói archívum</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. FŐ ALKALMAZÁS ==================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+    <!-- Felső sáv -->
+    <header class="sticky top-0 z-30 bg-rose-950 text-white border-b border-amber-500/25 shadow-md px-3 sm:px-6 py-3">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 shrink-0">
+          <button id="mobileSidebarBtn" class="lg:hidden p-2 rounded-xl hover:bg-rose-900 text-amber-200 cursor-pointer" aria-label="Menü">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <a href="#" id="brandHomeBtn" class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+            </div>
+            <div>
+              <span class="font-extrabold text-base sm:text-lg tracking-tight text-amber-300 block leading-none">www.atextr4.hu</span>
+              <span class="text-[11px] text-rose-200/80 hidden sm:block mt-0.5">Kérdésbank & Tananyag Archívum</span>
+            </div>
+          </a>
+        </div>
+
+        <div class="flex-1 max-w-xl order-3 md:order-2 w-full md:w-auto">
+          <div class="relative">
+            <svg class="w-4 h-4 text-rose-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+            </svg>
+            <input id="searchInput" type="search" placeholder="Keresés tantárgy, almappa vagy fájl neve alapján..."
+              class="w-full bg-rose-900/70 hover:bg-rose-900 focus:bg-white text-white focus:text-slate-900 placeholder-rose-200/60 focus:placeholder-slate-400 pl-10 pr-4 py-2 rounded-full text-sm border border-rose-800 focus:border-amber-400 outline-none transition" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 order-2 md:order-3 shrink-0">
+          <span id="userEmailBadge" class="hidden xl:inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-900/60 text-amber-100 border border-amber-400/30 max-w-[230px] truncate"></span>
+          <span id="roleBadge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-900/90 text-rose-100 border border-rose-700/70">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Hallgatói nézet
+          </span>
+          <button id="headerPracticeTestBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
+            <span>📝</span>
+            <span>Próbateszt</span>
+          </button>
+          <button id="adminModalTriggerBtn"
+            class="relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 text-xs font-extrabold shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
+            <span id="adminBtnLabel">Admin / Jelentkezés</span>
+            <span id="pendingAppsBadge" class="hidden -top-1.5 -right-1.5 absolute px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold">0</span>
+          </button>
+          <button id="logoutBtn" title="Zárolás"
+            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-900 hover:bg-rose-800 text-rose-100 border border-rose-700/80 text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap">
+            <span>Zárolás</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Bal navigáció + Középső tartalom -->
+    <div class="flex-1 flex max-w-[1600px] w-full mx-auto relative">
+      <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-slate-900/50 z-30 lg:hidden"></div>
+
+      <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-white border-r border-stone-200 p-4 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+        <div>
+          <div class="px-2 pb-3 mb-3 border-b border-stone-200 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-rose-900">Évfolyamok</p>
+              <p class="text-xs text-slate-400">Év • Félév • Mappa</p>
+            </div>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-stone-100 text-slate-600">1–6. év</span>
+          </div>
+          <nav id="yearsNav" class="space-y-1.5"></nav>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-stone-200">
+          <div class="bg-stone-50 rounded-2xl p-3.5 border border-stone-200/80">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>Portál statisztika</span>
+              <span class="text-rose-900 font-bold">www.atextr4.hu</span>
+            </div>
+            <p id="portalStatsText" class="text-xs text-slate-500">0 tantárgy • 0 fájl</p>
+          </div>
+        </div>
+      </aside>
+
+      <main class="flex-1 p-3 sm:p-6 min-w-0">
+        <div class="bg-white rounded-3xl border border-stone-200/90 shadow-xs min-h-[calc(100vh-120px)] p-4 sm:p-7 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-stone-200/80">
+            <div id="breadcrumb" class="flex items-center flex-wrap gap-1.5 text-sm"></div>
+            <div id="workspaceToolbar" class="flex flex-wrap items-center gap-2">
+              <button id="practiceTestTriggerBtn" type="button"
+                class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+                📝 Próbateszt
+              </button>
+              <div id="adminToolbar" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+          </div>
+          <div id="centerContent" class="flex-1"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODÁLIS ABLAKOK ==================== -->
+
+  <!-- 0. Új almappa Modal (Admin) -->
+  <div id="folderModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200">
+      <h3 class="text-lg font-extrabold text-slate-900 mb-1">Új almappa létrehozása</h3>
+      <p id="folderModalSubtitle" class="text-xs text-slate-500 mb-4">pl. 2026, 2027, Vizsgasorok</p>
+      <form id="folderModalForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Mappa neve *</label>
+          <input id="folderNameInput" type="text" required placeholder="pl. 2026 vagy 2027"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="folderModalCancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-stone-100 cursor-pointer">Mégse</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-900 hover:bg-rose-800 text-amber-100 cursor-pointer">Létrehozás</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 1. Admin / Jelentkezés Modal -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
+      <div class="px-6 py-4 bg-rose-950 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-amber-300">Adminisztrációs központ</h3>
+          <p class="text-xs text-rose-200/80">www.atextr4.hu • Jogosultságkezelés</p>
+        </div>
+        <button id="adminModalClose" class="p-1.5 rounded-xl hover:bg-rose-900 text-rose-200 cursor-pointer" aria-label="Bezárás">✕</button>
+      </div>
+
+      <div class="flex border-b border-stone-200 bg-stone-50 px-4 pt-2 gap-2">
+        <button data-admin-tab="login" class="admin-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-rose-900 text-rose-950 bg-white cursor-pointer">
+          Admin belépés
+        </button>
+        <button data-admin-tab="apply" class="admin-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+          Admin jelentkezés
+        </button>
+        <button id="adminApprovalsTabBtn" data-admin-tab="approvals" class="hidden admin-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+          Jelentkezések (<span id="modalPendingCount">0</span>)
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5">
+        <div id="adminTabLogin" class="space-y-4">
+          <div id="adminAlreadyActiveBox" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-bold text-emerald-900">Admin mód aktív</p>
+                <p id="activeAdminNameText" class="text-xs text-emerald-700"></p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-bold">AKTÍV</span>
+            </div>
+            <button id="exitAdminModeBtn" type="button"
+              class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer">
+              Visszaváltás Hallgatói nézetre
+            </button>
+          </div>
+
+          <form id="adminLoginForm" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Admin belépési kulcs vagy ATEX-XXXX kód
+              </label>
+              <input id="adminCodeInput" type="password" required placeholder="Add meg az admin kódot..."
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
+              <p class="text-[11px] text-slate-400 mt-1.5">
+                Főadmin kulcs: <code class="px-1.5 py-0.5 rounded bg-stone-100 text-rose-900 font-semibold">admin123</code>
+              </p>
+            </div>
+            <p id="adminLoginError" class="hidden text-xs font-semibold text-red-600">Érvénytelen admin kulcs!</p>
+            <button type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 font-bold text-sm transition cursor-pointer">
+              Admin mód aktiválása
+            </button>
+          </form>
+        </div>
+
+        <div id="adminTabApply" class="hidden space-y-4">
+          <form id="adminApplyForm" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Teljes név *</label>
+                <input id="appName" type="text" required placeholder="pl. Kiss Anna"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Évfolyam *</label>
+                <select id="appYear" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800 bg-white">
+                  <option value="1">1. évfolyam</option>
+                  <option value="2">2. évfolyam</option>
+                  <option value="3" selected>3. évfolyam</option>
+                  <option value="4">4. évfolyam</option>
+                  <option value="5">5. évfolyam</option>
+                  <option value="6">6. évfolyam</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Neptun kód vagy @student.univet.hu e-mail *</label>
+              <input id="appContact" type="text" required placeholder="pl. ABC123 vagy anna@student.univet.hu"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Indoklás *</label>
+              <textarea id="appReason" rows="3" required placeholder="Mely tantárgyakhoz töltenél fel anyagot?"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800 resize-y"></textarea>
+            </div>
+            <button type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 font-extrabold text-sm transition cursor-pointer">
+              Admin hozzáférés igénylése
+            </button>
+          </form>
+
+          <div class="pt-3 border-t border-stone-200">
+            <p class="text-xs font-bold text-slate-700 mb-2">Beküldött jelentkezések állapota:</p>
+            <div id="publicApplicationsList" class="space-y-2 max-h-44 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div id="adminTabApprovals" class="hidden space-y-3">
+          <div id="adminApprovalsList" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Tantárgy Modal -->
+  <div id="subjectModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200">
+      <h3 id="subjectModalTitle" class="text-lg font-extrabold text-slate-900 mb-1">Új tantárgy</h3>
+      <p id="subjectModalSubtitle" class="text-xs text-slate-500 mb-4"></p>
+      <form id="subjectModalForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tantárgy neve *</label>
+          <input id="subjNameInput" type="text" required placeholder="pl. Gyógyszertan és méregtan"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tárgykód</label>
+            <input id="subjCodeInput" type="text" placeholder="pl. ATEGY006HON"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Típus</label>
+            <input id="subjTagInput" type="text" placeholder="pl. Kollokvium"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Leírás</label>
+          <input id="subjDescInput" type="text" placeholder="Rövid leírás..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="subjectModalCancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-stone-100 cursor-pointer">Mégse</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-900 hover:bg-rose-800 text-amber-100 cursor-pointer">Mentés</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Szöveges anyag / kérdésbank Modal -->
+  <div id="qaModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-stone-200">
+      <h3 class="text-lg font-extrabold text-slate-900 mb-1">Új szöveges anyag / kérdésbank</h3>
+      <p class="text-xs text-slate-500 mb-4">Közvetlenül a kiválasztott mappába és almappába kerül.</p>
+      <form id="qaModalForm" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Célmappa</label>
+            <select id="qaFolderSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="question_banks">Kérdésbankok</option>
+              <option value="materials">Tananyagok</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Almappa</label>
+            <select id="qaSubfolderSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cím *</label>
+            <input id="qaTitleInput" type="text" required placeholder="pl. 1. ZH Kérdéssor"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+          </div>
+        </div>
+        <textarea id="qaBodyInput" rows="9" required placeholder="1. Kérdés: ...&#10;Válasz: ..."
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono outline-none focus:border-rose-800 resize-y"></textarea>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="qaModalCancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-stone-100 cursor-pointer">Mégse</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-900 hover:bg-rose-800 text-amber-100 cursor-pointer">Közzététel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Admin feltöltés Modal -->
+  <div id="adminUploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">Admin feltöltés</h3>
+          <p class="text-xs text-slate-500">Év, félév, mappa, almappa, tantárgy és fájlok kiválasztása</p>
+        </div>
+        <button type="button" id="adminUploadClose" class="p-1.5 rounded-xl hover:bg-stone-100 text-slate-500 cursor-pointer">✕</button>
+      </div>
+      <form id="adminUploadForm" class="space-y-3.5">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Évfolyam</label>
+            <select id="uploadYearSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="1">1. év</option>
+              <option value="2">2. év</option>
+              <option value="3">3. év</option>
+              <option value="4">4. év</option>
+              <option value="5">5. év</option>
+              <option value="6">6. év</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Félév</label>
+            <select id="uploadSemesterSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="1">1. félév</option>
+              <option value="2">2. félév</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mappa</label>
+            <select id="uploadFolderSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="question_banks">Kérdésbankok</option>
+              <option value="materials">Tananyagok</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tantárgy</label>
+            <select id="uploadSubjectSelect" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Almappa (opcionális)</label>
+            <select id="uploadSubfolderSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Fájlok (PDF, Word, Excel, képek, szöveg, archívumok)</label>
+          <input id="adminUploadFilesInput" type="file" multiple required
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.webp,.gif,.txt,.md,.json,.zip,.rar,.7z"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-dashed border-rose-900/40 bg-rose-50/40 text-sm cursor-pointer" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="adminUploadCancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-stone-100 cursor-pointer">Mégse</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-900 hover:bg-rose-800 text-amber-100 cursor-pointer">Feltöltés</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Előnézet Modal -->
+  <div id="previewModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="previewTitle" class="font-bold text-slate-900 truncate text-sm sm:text-base">Előnézet</h3>
+          <p id="previewMeta" class="text-xs text-slate-500"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="previewDownloadBtn" class="px-3.5 py-2 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 text-xs font-bold cursor-pointer">Letöltés</button>
+          <button id="previewCloseBtn" class="p-2 rounded-xl hover:bg-stone-200/70 text-slate-600 cursor-pointer" aria-label="Bezárás">✕</button>
+        </div>
+      </div>
+      <div id="previewBody" class="flex-1 overflow-auto p-4 sm:p-6 bg-stone-100/70 flex items-center justify-center min-h-[320px]"></div>
+    </div>
+  </div>
+
+  <!-- 6. Próbateszt beállító & futtató Modal -->
+  <div id="practiceTestModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
+      <div class="px-6 py-4 bg-rose-950 text-white flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-amber-300">📝 Próbateszt</h3>
+          <p id="ptSubtitle" class="text-xs text-rose-200/80">Automatikus kérdésgenerálás a feltöltött anyagokból</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="ptTimerBadge" class="hidden px-3 py-1 rounded-full bg-amber-400 text-rose-950 text-xs font-mono font-extrabold">00:00</span>
+          <button id="ptCloseBtn" type="button" class="p-1.5 rounded-xl hover:bg-rose-900 text-rose-200 cursor-pointer" aria-label="Bezárás">✕</button>
+        </div>
+      </div>
+
+      <div id="ptBody" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <form id="ptSetupForm" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Hatókör</label>
+              <select id="ptScopeSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:border-rose-800">
+                <option value="subject">Aktuális tantárgy (ha van kiválasztva)</option>
+                <option value="semester">Kiválasztott év és félév összes tantárgya</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Forrás mappa</label>
+              <select id="ptSourceSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:border-rose-800">
+                <option value="both">Kérdésbankok + Tananyagok</option>
+                <option value="question_banks">Csak Kérdésbankok</option>
+                <option value="materials">Csak Tananyagok</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Kérdések száma</label>
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <button type="button" data-pt-q="5" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">5</button>
+                <button type="button" data-pt-q="10" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">10</button>
+                <button type="button" data-pt-q="15" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">15</button>
+                <button type="button" data-pt-q="20" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">20</button>
+              </div>
+              <input id="ptCountInput" type="number" min="1" max="100" value="10" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Időkeret (perc)</label>
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <button type="button" data-pt-t="5" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">5p</button>
+                <button type="button" data-pt-t="10" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">10p</button>
+                <button type="button" data-pt-t="15" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">15p</button>
+                <button type="button" data-pt-t="30" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">30p</button>
+                <button type="button" data-pt-t="0" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">Végtelen</button>
+              </div>
+              <input id="ptMinutesInput" type="number" min="0" max="240" value="10" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+              <p class="text-[11px] text-slate-400 mt-1">0 = nincs időkorlát (végtelen idő)</p>
+            </div>
+          </div>
+
+          <div id="ptPoolInfo" class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs text-slate-600 space-y-1">
+            <p id="ptPoolSummary" class="font-semibold text-slate-800">Feltöltött dokumentumok elemzése...</p>
+            <p id="ptPoolFiles" class="text-[11px] text-slate-500"></p>
+          </div>
+
+          <div id="ptEmptyWarning" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-rose-950 space-y-1">
+            <p class="font-extrabold">Nincs kinyerhető szöveges tartalom a kiválasztott helyen!</p>
+            <p id="ptEmptyDetail" class="text-slate-700"></p>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" id="ptCancelBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-stone-100 cursor-pointer">Mégse</button>
+            <button id="ptStartBtn" type="submit" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white cursor-pointer">Próbateszt indítása</button>
+          </div>
+        </form>
+
+        <div id="ptRunner" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="ptProgressText" class="text-xs font-extrabold uppercase tracking-wider text-rose-900">1 / 10. kérdés</span>
+            <div id="ptNavDots" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-stone-50 border border-stone-200 space-y-4">
+            <p id="ptQuestionSource" class="text-[11px] font-semibold text-slate-400"></p>
+            <h4 id="ptQuestionText" class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug"></h4>
+            <div id="ptOptionsBox" class="space-y-2.5"></div>
+            <div id="ptShortAnswerBox" class="hidden space-y-2">
+              <label class="block text-xs font-bold text-slate-600">Saját válasz (önellenőrzéshez)</label>
+              <textarea id="ptShortInput" rows="3" placeholder="Írd le röviden a választ..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:border-rose-800"></textarea>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button id="ptPrevBtn" type="button" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-800 text-xs font-bold cursor-pointer">← Előző</button>
+            <div class="flex items-center gap-2">
+              <button id="ptNextBtn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 text-xs font-bold cursor-pointer">Következő →</button>
+              <button id="ptFinishBtn" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">Teszt befejezése</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ptResults" class="hidden space-y-5">
+          <div class="p-6 rounded-2xl bg-gradient-to-r from-rose-950 to-stone-900 text-white flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-amber-300 font-bold">Próbateszt eredménye</p>
+              <h4 id="ptScorePercent" class="text-4xl font-extrabold text-white mt-1">0%</h4>
+              <p id="ptScoreSummary" class="text-xs text-rose-200 mt-1"></p>
+            </div>
+            <div class="flex gap-2">
+              <button id="ptRetryBtn" type="button" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 text-xs font-extrabold cursor-pointer">Új próbateszt</button>
+              <button id="ptDoneBtn" type="button" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">Bezárás</button>
+            </div>
+          </div>
+          <div id="ptBreakdownList" class="space-y-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SITE_PASSWORD = 'kutyafasz13';
+    const MASTER_ADMIN_CODE = 'admin123';
+
+    const DB_NAME = 'Atextr4QuestionBankDB_v3';
+    const DB_VERSION = 2;
+    const STORE_SUBJECTS = 'subjects';
+    const STORE_BANKS = 'question_banks';
+    const STORE_FOLDERS = 'folders';
+    const LS_ADMIN_APPS = 'atextr4_admin_applications';
+    const LS_REGISTERED_USERS = 'atextr4_registered_users';
+
+    const ALLOWED_UPLOAD_EXTENSIONS = [
+      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv',
+      'jpg', 'jpeg', 'png', 'webp', 'gif',
+      'txt', 'md', 'json', 'zip', 'rar', '7z'
+    ];
+
+    const state = {
+      db: null,
+      selectedYear: 3,
+      selectedSemester: 1,
+      selectedFolder: 'question_banks',
+      selectedSubfolderId: null,
+      expandedYears: new Set([1, 2, 3, 4, 5, 6]),
+      selectedSubjectId: null,
+      searchQuery: '',
+      authMethod: null,
+      currentUserEmail: '',
+      isAdmin: false,
+      adminLabel: '',
+      subjects: [],
+      folders: [],
+      banks: [],
+      applications: [],
+      registeredUsers: [],
+      editingSubjectId: null,
+      previewObjectUrl: null,
+      practiceTest: {
+        questions: [],
+        answers: [],
+        currentIndex: 0,
+        timeLimitSec: 600,
+        remainingSec: 600,
+        startedAt: 0,
+        timerId: null
+      }
+    };
+
+    function isValidUnivetEmail(email = '') {
+      const clean = email.trim().toLowerCase();
+      return clean.endsWith('@student.univet.hu') && /^[^\s@]+@student\.univet\.hu$/i.test(clean);
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function formatDate(ts) {
+      return new Date(ts).toLocaleString('hu-HU', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = { info: 'bg-slate-900 text-white', success: 'bg-emerald-700 text-white', error: 'bg-red-700 text-white' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold transition-all ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 220);
+      }, 3000);
+    }
+
+    function loadRegisteredUsers() {
+      try {
+        const raw = localStorage.getItem(LS_REGISTERED_USERS);
+        state.registeredUsers = raw ? JSON.parse(raw) : [];
+      } catch {
+        state.registeredUsers = [];
+      }
+    }
+
+    function saveRegisteredUsers() {
+      localStorage.setItem(LS_REGISTERED_USERS, JSON.stringify(state.registeredUsers));
+    }
+
+    function loadApplications() {
+      try {
+        const raw = localStorage.getItem(LS_ADMIN_APPS);
+        state.applications = raw ? JSON.parse(raw) : [];
+      } catch {
+        state.applications = [];
+      }
+    }
+
+    function saveApplications() {
+      localStorage.setItem(LS_ADMIN_APPS, JSON.stringify(state.applications));
+      updateStatsAndBadges();
+    }
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_SUBJECTS)) {
+            db.createObjectStore(STORE_SUBJECTS, { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains(STORE_BANKS)) {
+            const store = db.createObjectStore(STORE_BANKS, { keyPath: 'id' });
+            store.createIndex('subjectId', 'subjectId', { unique: false });
+            store.createIndex('folderId', 'folderId', { unique: false });
+          } else {
+            const store = e.target.transaction.objectStore(STORE_BANKS);
+            if (!store.indexNames.contains('folderId')) {
+              store.createIndex('folderId', 'folderId', { unique: false });
+            }
+          }
+          if (!db.objectStoreNames.contains(STORE_FOLDERS)) {
+            const fStore = db.createObjectStore(STORE_FOLDERS, { keyPath: 'id' });
+            fStore.createIndex('subjectId', 'subjectId', { unique: false });
+            fStore.createIndex('category', 'category', { unique: false });
+            fStore.createIndex('parentFolderId', 'parentFolderId', { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPut(storeName, record) {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbGet(storeName, id) {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(id);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(storeName, id) {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbGetAllSubjects() {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(STORE_SUBJECTS, 'readonly');
+        const req = tx.objectStore(STORE_SUBJECTS).getAll();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbGetAllBankMetadata() {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(STORE_BANKS, 'readonly');
+        const req = tx.objectStore(STORE_BANKS).getAll();
+        req.onsuccess = () => resolve(req.result.map(({ blob, ...meta }) => ({
+          ...meta,
+          folderId: meta.folderId ?? meta.parentFolderId ?? null
+        })));
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbGetAllFolders() {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(STORE_FOLDERS, 'readonly');
+        const req = tx.objectStore(STORE_FOLDERS).getAll();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function getFolderPath(folderId) {
+      const chain = [];
+      let currentId = folderId;
+      const seen = new Set();
+      while (currentId && !seen.has(currentId)) {
+        seen.add(currentId);
+        const f = state.folders.find(item => item.id === currentId);
+        if (!f) break;
+        chain.unshift(f);
+        currentId = f.parentFolderId || null;
+      }
+      return chain;
+    }
+
+    function collectDescendantFolderIds(rootFolderId) {
+      const ids = new Set([rootFolderId]);
+      let added = true;
+      while (added) {
+        added = false;
+        for (const f of state.folders) {
+          if (f.parentFolderId && ids.has(f.parentFolderId) && !ids.has(f.id)) {
+            ids.add(f.id);
+            added = true;
+          }
+        }
+      }
+      return ids;
+    }
+
+    async function seedInitialDataIfEmpty() {
+      const existing = await dbGetAllSubjects();
+      if (existing.length > 0) {
+        const existingFolders = await dbGetAllFolders();
+        if (existingFolders.length === 0) {
+          await dbPut(STORE_FOLDERS, {
+            id: 'fld-seed-2026', subjectId: 'subj-3-1-gyogyszer', category: 'question_banks',
+            parentFolderId: null, name: '2026', createdAt: Date.now() - 5000000
+          });
+          await dbPut(STORE_FOLDERS, {
+            id: 'fld-seed-2027', subjectId: 'subj-3-1-gyogyszer', category: 'question_banks',
+            parentFolderId: null, name: '2027', createdAt: Date.now() - 4000000
+          });
+        }
+        return;
+      }
+
+      const subjects = [
+        { id: 'subj-1-1-anat', year: 1, semester: 1, name: 'Anatómia és szövettan I.', code: 'ATEAN101', tag: 'Kollokvium', desc: 'Mozgásszervrendszer és szövettan' },
+        { id: 'subj-1-2-biokem', year: 1, semester: 2, name: 'Állatorvosi biokémia II.', code: 'ATEBK102', tag: 'Szigorlat', desc: 'Anyagcsere és enzimológia' },
+        { id: 'subj-2-1-elettan', year: 2, semester: 1, name: 'Állatélettan I.', code: 'ATEEL201', tag: 'Kollokvium', desc: 'Ideg-, izom- és keringésélettan' },
+        { id: 'subj-3-1-gyogyszer', year: 3, semester: 1, name: 'Gyógyszertan és méregtan', code: 'ATEGY006HON', tag: 'Beugró + Vizsga', desc: 'Gyógyszertani és Méregtani Tanszék' },
+        { id: 'subj-3-1-torveny', year: 3, semester: 1, name: 'Törvényszéki állatorvostan', code: 'ATEAI008HON', tag: 'Vizsga', desc: 'Igazságügyi állatorvostan' },
+        { id: 'subj-4-1-sebeszet', year: 4, semester: 1, name: 'Állatorvosi sebészet I.', code: 'ATESB401', tag: 'Kollokvium', desc: 'Általános sebészet és aneszteziológia' },
+        { id: 'subj-5-1-jarvany', year: 5, semester: 1, name: 'Járványtan és fertőző betegségek', code: 'ATEJV501', tag: 'Szigorlat', desc: 'Fertőző betegségek' },
+        { id: 'subj-6-1-allamvizsga', year: 6, semester: 1, name: 'Záróvizsga komplex felkészítő', code: 'ATEZV601', tag: 'Államvizsga', desc: 'Összefoglaló tételsorok' }
+      ];
+      for (const s of subjects) await dbPut(STORE_SUBJECTS, s);
+
+      const qBlob = new Blob([
+        '1. Kérdés: Melyik receptoron hat az atropin?\nVálasz: Muszkarinerg acetilkolin-receptorokon.\n' +
+        '2. Kérdés: Mi a neosztigmin fő hatásmechanizmusa?\nVálasz: Reverzibilis acetilkolineszteráz-gátlás.\n' +
+        '3. Kérdés: Melyik gyógyszercsoportba tartozik a meloxikám?\nVálasz: Nem szteroid gyulladáscsökkentők (NSAID).'
+      ], { type: 'text/plain' });
+      const mBlob = new Blob([
+        'Gyógyszertan — Féléves tananyag vázlat (www.atextr4.hu)\n' +
+        'Szimpatomimetikumok: Az adrenalin alfa- és béta-receptorokat is aktivál.\n' +
+        'Antimikrobiális szerek: A béta-laktámok a sejtfalszintézist gátolják.'
+      ], { type: 'text/plain' });
+
+      await dbPut(STORE_FOLDERS, {
+        id: 'fld-seed-2026', subjectId: 'subj-3-1-gyogyszer', category: 'question_banks',
+        parentFolderId: null, name: '2026', createdAt: Date.now() - 5000000
+      });
+      await dbPut(STORE_FOLDERS, {
+        id: 'fld-seed-2027', subjectId: 'subj-3-1-gyogyszer', category: 'question_banks',
+        parentFolderId: null, name: '2027', createdAt: Date.now() - 4000000
+      });
+
+      await dbPut(STORE_BANKS, {
+        id: 'bank-seed-1', subjectId: 'subj-3-1-gyogyszer', folder: 'question_banks',
+        folderId: 'fld-seed-2026', parentFolderId: 'fld-seed-2026',
+        title: 'Beugró kérdésbank 2026.txt', fileName: 'Beugro_2026.txt', mimeType: 'text/plain',
+        size: qBlob.size, uploadedBy: 'Főadminisztrátor', updatedAt: Date.now() - 3600000, blob: qBlob
+      });
+      await dbPut(STORE_BANKS, {
+        id: 'bank-seed-2', subjectId: 'subj-3-1-gyogyszer', folder: 'materials',
+        folderId: null, parentFolderId: null,
+        title: 'Gyógyszertan tananyag vázlat.txt', fileName: 'Tananyag_vazlat.txt', mimeType: 'text/plain',
+        size: mBlob.size, uploadedBy: 'Főadminisztrátor', updatedAt: Date.now() - 1800000, blob: mBlob
+      });
+    }
+
+    async function refreshData() {
+      state.subjects = await dbGetAllSubjects();
+      state.folders = await dbGetAllFolders();
+      state.banks = await dbGetAllBankMetadata();
+      loadApplications();
+      updateStatsAndBadges();
+      renderAll();
+    }
+
+    function updateStatsAndBadges() {
+      document.getElementById('portalStatsText').textContent =
+        `${state.subjects.length} tantárgy • ${state.banks.length} fájl`;
+
+      const pendingCount = state.applications.filter(a => a.status === 'pending').length;
+      document.getElementById('modalPendingCount').textContent = pendingCount;
+      const badge = document.getElementById('pendingAppsBadge');
+      if (state.isAdmin && pendingCount > 0) {
+        badge.textContent = pendingCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function updateAdminUIState() {
+      const userBadge = document.getElementById('userEmailBadge');
+      const roleBadge = document.getElementById('roleBadge');
+      const adminBtnLabel = document.getElementById('adminBtnLabel');
+      const alreadyBox = document.getElementById('adminAlreadyActiveBox');
+      const adminLoginForm = document.getElementById('adminLoginForm');
+      const approvalsTabBtn = document.getElementById('adminApprovalsTabBtn');
+
+      if (state.authMethod === 'secret') {
+        userBadge.textContent = 'Titkos kód (kutyafasz13)';
+        userBadge.classList.remove('hidden');
+      } else if (state.currentUserEmail) {
+        userBadge.textContent = state.currentUserEmail;
+        userBadge.classList.remove('hidden');
+      } else {
+        userBadge.classList.add('hidden');
+      }
+
+      if (state.isAdmin) {
+        roleBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span> Admin mód`;
+        roleBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40';
+        adminBtnLabel.textContent = 'Admin panel';
+        alreadyBox.classList.remove('hidden');
+        document.getElementById('activeAdminNameText').textContent = `Bejelentkezve: ${state.adminLabel}`;
+        adminLoginForm.classList.add('hidden');
+        approvalsTabBtn.classList.remove('hidden');
+      } else {
+        roleBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Hallgatói nézet`;
+        roleBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-900/90 text-rose-100 border border-rose-700/70';
+        adminBtnLabel.textContent = 'Admin / Jelentkezés';
+        alreadyBox.classList.add('hidden');
+        adminLoginForm.classList.remove('hidden');
+        approvalsTabBtn.classList.add('hidden');
+      }
+      updateStatsAndBadges();
+    }
+
+    function renderYearsSidebar() {
+      const nav = document.getElementById('yearsNav');
+      nav.innerHTML = '';
+
+      for (let year = 1; year <= 6; year++) {
+        const isYearSelected = state.selectedYear === year;
+        const isExpanded = state.expandedYears.has(year);
+        const group = document.createElement('div');
+        group.className = 'rounded-2xl overflow-hidden';
+
+        const yearBtn = document.createElement('button');
+        yearBtn.className = `w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+          isYearSelected ? 'bg-rose-950 text-amber-300' : 'text-slate-700 hover:bg-stone-100'
+        }`;
+        yearBtn.innerHTML = `<span>${year}. év</span><span>${isExpanded ? '▾' : '▸'}</span>`;
+        yearBtn.onclick = () => {
+          if (state.expandedYears.has(year)) state.expandedYears.delete(year);
+          else state.expandedYears.add(year);
+          state.selectedYear = year;
+          state.selectedSubjectId = null;
+          state.selectedSubfolderId = null;
+          renderAll();
+        };
+        group.appendChild(yearBtn);
+
+        if (isExpanded) {
+          const semWrap = document.createElement('div');
+          semWrap.className = 'mt-1 ml-3 pl-3 border-l-2 border-stone-200 space-y-1.5 py-0.5';
+
+          [1, 2].forEach(sem => {
+            const isSemActive = state.selectedYear === year && state.selectedSemester === sem;
+            const semBtn = document.createElement('button');
+            semBtn.className = `w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              isSemActive ? 'bg-amber-100 text-rose-950 font-bold border border-amber-300/80' : 'text-slate-600 hover:bg-stone-100'
+            }`;
+            const count = state.subjects.filter(s => s.year === year && s.semester === sem).length;
+            semBtn.innerHTML = `<span>${sem}. félév</span><span class="px-1.5 py-0.5 rounded-md bg-white/80 text-slate-600">${count}</span>`;
+            semBtn.onclick = () => {
+              state.selectedYear = year;
+              state.selectedSemester = sem;
+              state.selectedSubjectId = null;
+              state.selectedSubfolderId = null;
+              state.searchQuery = '';
+              document.getElementById('searchInput').value = '';
+              renderAll();
+              document.getElementById('sidebar').classList.add('-translate-x-full');
+              document.getElementById('sidebarBackdrop').classList.add('hidden');
+            };
+            semWrap.appendChild(semBtn);
+
+            if (isSemActive) {
+              const folderWrap = document.createElement('div');
+              folderWrap.className = 'ml-2 pl-2.5 border-l border-amber-300 space-y-1';
+              [
+                { key: 'materials', label: 'Tananyagok' },
+                { key: 'question_banks', label: 'Kérdésbankok' }
+              ].forEach(f => {
+                const active = state.selectedFolder === f.key;
+                const fBtn = document.createElement('button');
+                fBtn.className = `w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                  active ? 'bg-rose-950 text-amber-300' : 'text-slate-500 hover:bg-stone-100'
+                }`;
+                fBtn.textContent = `📁 ${f.label}`;
+                fBtn.onclick = () => {
+                  state.selectedFolder = f.key;
+                  state.selectedSubjectId = null;
+                  state.selectedSubfolderId = null;
+                  renderAll();
+                };
+                folderWrap.appendChild(fBtn);
+              });
+              semWrap.appendChild(folderWrap);
+            }
+          });
+          group.appendChild(semWrap);
+        }
+        nav.appendChild(group);
+      }
+    }
+
+    function renderBreadcrumbAndToolbar() {
+      const bc = document.getElementById('breadcrumb');
+      const toolbar = document.getElementById('adminToolbar');
+      bc.innerHTML = '';
+      toolbar.innerHTML = '';
+
+      const activeSubject = state.selectedSubjectId
+        ? state.subjects.find(s => s.id === state.selectedSubjectId)
+        : null;
+
+      const folderLabel = state.selectedFolder === 'materials' ? 'Tananyagok' : 'Kérdésbankok';
+      const pathChain = activeSubject ? getFolderPath(state.selectedSubfolderId) : [];
+
+      bc.innerHTML = `
+        <span class="font-bold text-rose-900">www.atextr4.hu</span>
+        <span class="text-slate-300">/</span>
+        <span class="text-slate-600">${state.selectedYear}. év</span>
+        <span class="text-slate-300">/</span>
+        <span class="text-slate-600">${state.selectedSemester}. félév</span>
+        <span class="text-slate-300">/</span>
+        <button id="bcCatBtn" class="font-bold text-slate-900 hover:underline cursor-pointer">${folderLabel}</button>
+        ${activeSubject ? `<span class="text-slate-300">/</span><button id="bcSubjBtn" class="px-2 py-0.5 rounded-lg bg-amber-100 text-rose-950 font-extrabold cursor-pointer">${escapeHtml(activeSubject.name)}</button>` : ''}
+        ${pathChain.map(f => `<span class="text-slate-300">/</span><button data-bc-folder="${f.id}" class="px-2 py-0.5 rounded-lg bg-stone-100 text-slate-800 font-bold hover:bg-stone-200 cursor-pointer">${escapeHtml(f.name)}</button>`).join('')}
+      `;
+
+      const bcCatBtn = bc.querySelector('#bcCatBtn');
+      if (bcCatBtn) bcCatBtn.onclick = () => { state.selectedSubjectId = null; state.selectedSubfolderId = null; renderAll(); };
+      const bcSubjBtn = bc.querySelector('#bcSubjBtn');
+      if (bcSubjBtn) bcSubjBtn.onclick = () => { state.selectedSubfolderId = null; renderAll(); };
+      bc.querySelectorAll('[data-bc-folder]').forEach(btn => {
+        btn.onclick = () => { state.selectedSubfolderId = btn.dataset.bcFolder; renderAll(); };
+      });
+
+      if (state.isAdmin) {
+        const upBtn = document.createElement('button');
+        upBtn.className = 'px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 text-xs font-extrabold cursor-pointer';
+        upBtn.textContent = 'Admin feltöltés';
+        upBtn.onclick = () => openAdminUploadModal(activeSubject?.id || null, state.selectedSubfolderId);
+        toolbar.appendChild(upBtn);
+
+        if (!activeSubject) {
+          const addSubj = document.createElement('button');
+          addSubj.className = 'px-3.5 py-2 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 text-xs font-bold cursor-pointer';
+          addSubj.textContent = '+ Új tantárgy';
+          addSubj.onclick = () => openSubjectModal(null);
+          toolbar.appendChild(addSubj);
+        } else {
+          const newFolderBtn = document.createElement('button');
+          newFolderBtn.className = 'px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-rose-950 border border-amber-300 text-xs font-extrabold cursor-pointer';
+          newFolderBtn.textContent = '+ Új mappa (pl. 2026/2027)';
+          newFolderBtn.onclick = () => openFolderModal(activeSubject.id, state.selectedFolder, state.selectedSubfolderId);
+          toolbar.appendChild(newFolderBtn);
+
+          const qaBtn = document.createElement('button');
+          qaBtn.className = 'px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-800 text-xs font-bold cursor-pointer';
+          qaBtn.textContent = '+ Szöveges anyag';
+          qaBtn.onclick = () => {
+            document.getElementById('qaFolderSelect').value = state.selectedFolder;
+            populateQaSubfolderSelect(activeSubject.id, state.selectedFolder, state.selectedSubfolderId);
+            document.getElementById('qaTitleInput').value = '';
+            document.getElementById('qaBodyInput').value = '';
+            document.getElementById('qaModal').classList.remove('hidden');
+          };
+          toolbar.appendChild(qaBtn);
+        }
+      }
+    }
+
+    function renderCenterContent() {
+      const container = document.getElementById('centerContent');
+      const q = state.searchQuery.trim().toLowerCase();
+      const folderLabel = state.selectedFolder === 'materials' ? 'Tananyagok' : 'Kérdésbankok';
+
+      if (q) {
+        const matchedSubjects = state.subjects.filter(s =>
+          s.name.toLowerCase().includes(q) || (s.code && s.code.toLowerCase().includes(q))
+        );
+        const matchedFolders = state.folders.filter(f => f.name.toLowerCase().includes(q));
+        const matchedBanks = state.banks.filter(b => b.title.toLowerCase().includes(q) || b.fileName.toLowerCase().includes(q));
+
+        container.innerHTML = `
+          <div class="space-y-6">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-700 mb-2">Talált tantárgyak (${matchedSubjects.length})</h2>
+              <div id="searchSubjects" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-700 mb-2">Talált mappák (${matchedFolders.length})</h2>
+              <div id="searchFolders" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-700 mb-2">Talált fájlok (${matchedBanks.length})</h2>
+              <div id="searchList" class="space-y-2.5"></div>
+            </div>
+          </div>
+        `;
+
+        const sWrap = document.getElementById('searchSubjects');
+        if (!matchedSubjects.length) sWrap.innerHTML = `<p class="text-xs text-slate-400">Nincs találat.</p>`;
+        else matchedSubjects.forEach(subj => {
+          const el = document.createElement('div');
+          el.className = 'p-3 rounded-xl bg-white border border-stone-200 hover:border-rose-800 cursor-pointer';
+          el.innerHTML = `<p class="font-bold text-xs text-slate-900">${escapeHtml(subj.name)}</p><p class="text-[11px] text-slate-500">${subj.year}. év • ${subj.semester}. félév</p>`;
+          el.onclick = () => {
+            state.selectedYear = subj.year;
+            state.selectedSemester = subj.semester;
+            state.selectedSubjectId = subj.id;
+            state.selectedSubfolderId = null;
+            state.searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            renderAll();
+          };
+          sWrap.appendChild(el);
+        });
+
+        const fWrap = document.getElementById('searchFolders');
+        if (!matchedFolders.length) fWrap.innerHTML = `<p class="text-xs text-slate-400">Nincs találat.</p>`;
+        else matchedFolders.forEach(fld => {
+          const subj = state.subjects.find(s => s.id === fld.subjectId);
+          const el = document.createElement('div');
+          el.className = 'p-3 rounded-xl bg-amber-50/70 border border-amber-200 hover:border-rose-800 cursor-pointer';
+          el.innerHTML = `<p class="font-bold text-xs text-rose-950">📁 ${escapeHtml(fld.name)}</p><p class="text-[11px] text-slate-500">${escapeHtml(subj ? subj.name : '')}</p>`;
+          el.onclick = () => {
+            if (subj) {
+              state.selectedYear = subj.year;
+              state.selectedSemester = subj.semester;
+              state.selectedSubjectId = subj.id;
+              state.selectedFolder = fld.category;
+              state.selectedSubfolderId = fld.id;
+              state.searchQuery = '';
+              document.getElementById('searchInput').value = '';
+              renderAll();
+            }
+          };
+          fWrap.appendChild(el);
+        });
+
+        const list = document.getElementById('searchList');
+        if (!matchedBanks.length) list.innerHTML = `<p class="text-xs text-slate-400">Nincs találat.</p>`;
+        else matchedBanks.forEach(b => list.appendChild(createBankFileCard(b, true)));
+        return;
+      }
+
+      if (!state.selectedSubjectId) {
+        const subjects = state.subjects.filter(s => s.year === state.selectedYear && s.semester === state.selectedSemester);
+        container.innerHTML = `
+          <div class="mb-5">
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">${state.selectedYear}. év • ${state.selectedSemester}. félév — ${folderLabel}</h1>
+            <p class="text-xs text-slate-500 mt-1">Válassz tantárgyat a mappák és fájlok megnyitásához.</p>
+          </div>
+          <div id="subjectsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        `;
+        const grid = document.getElementById('subjectsGrid');
+        if (!subjects.length) {
+          grid.innerHTML = `<div class="col-span-full py-12 text-center border-2 border-dashed border-stone-200 rounded-3xl text-sm text-slate-500">Ebben a félévben még nincs tantárgy.</div>`;
+          return;
+        }
+        subjects.forEach(subj => {
+          const allSubjectFiles = state.banks.filter(b => b.subjectId === subj.id && (b.folder || 'question_banks') === state.selectedFolder);
+          const allSubjectFolders = state.folders.filter(f => f.subjectId === subj.id && f.category === state.selectedFolder);
+          const card = document.createElement('div');
+          card.className = 'group bg-stone-50/70 hover:bg-white rounded-2xl border border-stone-200 hover:border-rose-800/50 p-5 transition cursor-pointer flex flex-col justify-between';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-rose-950 text-amber-300 text-[11px] font-bold">${escapeHtml(subj.code || 'TÁRGY')}</span>
+                <span class="text-[11px] text-slate-500 font-semibold">${allSubjectFolders.length} mappa • ${allSubjectFiles.length} fájl</span>
+              </div>
+              <h3 class="font-extrabold text-slate-900 text-base">${escapeHtml(subj.name)}</h3>
+              <p class="text-xs text-slate-500 mt-1">${escapeHtml(subj.desc || '')}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-stone-200/70 flex items-center justify-between">
+              <span class="text-xs font-bold text-rose-900">Megnyitás →</span>
+              ${state.isAdmin ? `<div class="flex gap-1.5"><button data-edit-subj="${subj.id}" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-xs font-semibold cursor-pointer">Szerkeszt</button><button data-del-subj="${subj.id}" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-semibold cursor-pointer">Töröl</button></div>` : ''}
+            </div>
+          `;
+          card.onclick = (e) => {
+            if (e.target.closest('[data-edit-subj]') || e.target.closest('[data-del-subj]')) return;
+            state.selectedSubjectId = subj.id;
+            state.selectedSubfolderId = null;
+            renderAll();
+          };
+          const editBtn = card.querySelector('[data-edit-subj]');
+          if (editBtn) editBtn.onclick = (e) => { e.stopPropagation(); openSubjectModal(subj); };
+          const delBtn = card.querySelector('[data-del-subj]');
+          if (delBtn) delBtn.onclick = async (e) => { e.stopPropagation(); await deleteSubjectAndItsBanks(subj.id); };
+          grid.appendChild(card);
+        });
+        return;
+      }
+
+      const subject = state.subjects.find(s => s.id === state.selectedSubjectId);
+      if (!subject) { state.selectedSubjectId = null; renderCenterContent(); return; }
+
+      const currentParentId = state.selectedSubfolderId || null;
+      const childFolders = state.folders.filter(f =>
+        f.subjectId === subject.id &&
+        f.category === state.selectedFolder &&
+        (f.parentFolderId || null) === currentParentId
+      );
+      const currentFiles = state.banks.filter(b =>
+        b.subjectId === subject.id &&
+        (b.folder || 'question_banks') === state.selectedFolder &&
+        ((b.folderId ?? b.parentFolderId ?? null) === currentParentId)
+      );
+
+      container.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-rose-950 to-stone-900 text-white rounded-2xl p-5">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-xs font-bold">${escapeHtml(subject.code || '')}</span>
+              <h1 class="text-xl sm:text-2xl font-extrabold mt-1.5">${escapeHtml(subject.name)}</h1>
+              <p class="text-xs text-rose-200/80 mt-0.5">${escapeHtml(subject.desc || '')}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${currentParentId ? `<button id="upOneFolderBtn" class="px-3.5 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-400/30 text-xs font-bold cursor-pointer">↑ Feljebb egy mappával</button>` : ''}
+              <button id="backToSubjectsBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">← Tantárgyak</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex rounded-2xl bg-stone-100 p-1 border border-stone-200">
+              <button id="switchMatBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${state.selectedFolder === 'materials' ? 'bg-rose-950 text-amber-300' : 'text-slate-600'}">📁 Tananyagok</button>
+              <button id="switchQbBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${state.selectedFolder === 'question_banks' ? 'bg-rose-950 text-amber-300' : 'text-slate-600'}">📁 Kérdésbankok</button>
+            </div>
+            ${state.isAdmin ? `<button id="inlineNewFolderBtn" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-rose-950 border border-amber-300 text-xs font-extrabold cursor-pointer">+ Új almappa itt</button>` : ''}
+          </div>
+
+          ${state.isAdmin ? `
+            <div id="dropZone" class="border-2 border-dashed border-rose-900/30 hover:border-rose-800 bg-rose-50/40 rounded-2xl p-5 text-center transition cursor-pointer">
+              <p class="text-sm font-bold text-slate-800">Húzd ide a fájlokat vagy kattints a tallózáshoz</p>
+              <p class="text-xs text-slate-500 mt-1">PDF, Word (.doc/.docx), Excel (.xls/.xlsx/.csv), képek, szöveg és archívumok (.zip/.rar/.7z)</p>
+              <input id="fileUploadInput" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.webp,.gif,.txt,.md,.json,.zip,.rar,.7z" class="hidden" />
+            </div>
+          ` : ''}
+
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Almappák (${childFolders.length})</h2>
+            </div>
+            <div id="subfoldersGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+          </div>
+
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">Fájlok ebben a mappában (${currentFiles.length})</h2>
+            <div id="banksList" class="space-y-2.5"></div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('backToSubjectsBtn').onclick = () => { state.selectedSubjectId = null; state.selectedSubfolderId = null; renderAll(); };
+      const upBtn = document.getElementById('upOneFolderBtn');
+      if (upBtn) {
+        upBtn.onclick = () => {
+          const curFolder = state.folders.find(f => f.id === currentParentId);
+          state.selectedSubfolderId = curFolder ? (curFolder.parentFolderId || null) : null;
+          renderAll();
+        };
+      }
+      document.getElementById('switchMatBtn').onclick = () => { state.selectedFolder = 'materials'; state.selectedSubfolderId = null; renderAll(); };
+      document.getElementById('switchQbBtn').onclick = () => { state.selectedFolder = 'question_banks'; state.selectedSubfolderId = null; renderAll(); };
+      const inlineFolderBtn = document.getElementById('inlineNewFolderBtn');
+      if (inlineFolderBtn) {
+        inlineFolderBtn.onclick = () => openFolderModal(subject.id, state.selectedFolder, currentParentId);
+      }
+
+      if (state.isAdmin) {
+        const dz = document.getElementById('dropZone');
+        const fi = document.getElementById('fileUploadInput');
+        dz.onclick = () => fi.click();
+        fi.onchange = (e) => handleBankFileUpload(subject.id, e.target.files, state.selectedFolder, currentParentId);
+        dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drop-active'); };
+        dz.ondragleave = () => dz.classList.remove('drop-active');
+        dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('drop-active'); handleBankFileUpload(subject.id, e.dataTransfer.files, state.selectedFolder, currentParentId); };
+      }
+
+      const sfGrid = document.getElementById('subfoldersGrid');
+      if (!childFolders.length) {
+        sfGrid.innerHTML = `<div class="col-span-full py-4 px-4 rounded-2xl border border-dashed border-stone-200 text-xs text-slate-400">Nincs almappa ezen a szinten.</div>`;
+      } else {
+        childFolders.forEach(fld => {
+          const descIds = collectDescendantFolderIds(fld.id);
+          const itemCount = state.banks.filter(b =>
+            b.subjectId === subject.id &&
+            (b.folder || 'question_banks') === state.selectedFolder &&
+            descIds.has(b.folderId ?? b.parentFolderId ?? null)
+          ).length;
+
+          const fCard = document.createElement('div');
+          fCard.className = 'group flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-amber-50/60 hover:bg-amber-100/80 border border-amber-200/80 transition cursor-pointer';
+          fCard.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl">📁</span>
+              <div class="min-w-0">
+                <p class="font-extrabold text-sm text-rose-950 truncate">${escapeHtml(fld.name)}</p>
+                <p class="text-[11px] text-slate-500">${itemCount} fájl</p>
+              </div>
+            </div>
+            ${state.isAdmin ? `<button data-del-folder="${fld.id}" title="Mappa törlése" class="px-2 py-1 rounded-lg bg-white/80 hover:bg-red-50 text-red-700 text-xs font-bold cursor-pointer">✕</button>` : ''}
+          `;
+          fCard.onclick = (e) => {
+            if (e.target.closest('[data-del-folder]')) return;
+            state.selectedSubfolderId = fld.id;
+            renderAll();
+          };
+          const delFolderBtn = fCard.querySelector('[data-del-folder]');
+          if (delFolderBtn) {
+            delFolderBtn.onclick = async (e) => {
+              e.stopPropagation();
+              await deleteFolderAndContents(fld.id);
+            };
+          }
+          sfGrid.appendChild(fCard);
+        });
+      }
+
+      const list = document.getElementById('banksList');
+      if (!currentFiles.length) {
+        list.innerHTML = `<div class="py-8 text-center border border-dashed border-stone-200 rounded-2xl text-xs text-slate-500">Ebben a mappában még nincs feltöltött fájl.</div>`;
+      } else {
+        currentFiles.forEach(b => list.appendChild(createBankFileCard(b, false)));
+      }
+    }
+
+    function createBankFileCard(bank, showContext) {
+      const card = document.createElement('div');
+      card.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-stone-50 hover:bg-white border border-stone-200 transition';
+      const subj = state.subjects.find(s => s.id === bank.subjectId);
+      const pathChain = getFolderPath(bank.folderId ?? bank.parentFolderId ?? null);
+      const pathStr = pathChain.length ? ` • 📁 ${pathChain.map(f => f.name).join(' / ')}` : '';
+      const ctx = showContext && subj ? ` • ${subj.year}. év ${subj.semester}. félév — ${subj.name}${pathStr}` : pathStr;
+
+      card.innerHTML = `
+        <div class="min-w-0">
+          <h4 class="font-bold text-slate-900 text-sm truncate">${escapeHtml(bank.title)}</h4>
+          <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(bank.fileName)} • ${formatBytes(bank.size)} • ${formatDate(bank.updatedAt)}${escapeHtml(ctx)}</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button data-preview="${bank.id}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-xs font-bold cursor-pointer">Előnézet</button>
+          <button data-download="${bank.id}" class="px-3 py-1.5 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 text-xs font-bold cursor-pointer">Letöltés</button>
+          ${state.isAdmin ? `<button data-delete="${bank.id}" class="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">Törlés</button>` : ''}
+        </div>
+      `;
+      card.querySelector('[data-preview]').onclick = () => openPreviewModal(bank.id);
+      card.querySelector('[data-download]').onclick = () => downloadBankFile(bank.id);
+      const del = card.querySelector('[data-delete]');
+      if (del) del.onclick = () => deleteBankFile(bank.id);
+      return card;
+    }
+
+    function renderAll() {
+      renderYearsSidebar();
+      renderBreadcrumbAndToolbar();
+      renderCenterContent();
+    }
+
+    async function handleBankFileUpload(subjectId, fileList, folder = state.selectedFolder, folderId = state.selectedSubfolderId) {
+      if (!state.isAdmin) return;
+      const files = Array.from(fileList || []);
+      let added = 0;
+      for (const file of files) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (!ALLOWED_UPLOAD_EXTENSIONS.includes(ext)) {
+          showToast(`Nem támogatott fájltípus: ${file.name}`, 'error');
+          continue;
+        }
+        await dbPut(STORE_BANKS, {
+          id: generateId('bank'), subjectId, folder,
+          folderId: folderId || null, parentFolderId: folderId || null,
+          title: file.name, fileName: file.name,
+          mimeType: file.type || 'application/octet-stream', size: file.size,
+          uploadedBy: state.adminLabel || 'Admin', updatedAt: Date.now(), blob: file
+        });
+        added++;
+      }
+      if (added > 0) {
+        await refreshData();
+        showToast(`${added} fájl sikeresen feltöltve!`, 'success');
+      }
+    }
+
+    async function downloadBankFile(id) {
+      const rec = await dbGet(STORE_BANKS, id);
+      if (!rec || !rec.blob) return;
+      const url = URL.createObjectURL(rec.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = rec.fileName || 'fajl';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function openPreviewModal(id) {
+      const rec = await dbGet(STORE_BANKS, id);
+      if (!rec || !rec.blob) return;
+      if (state.previewObjectUrl) URL.revokeObjectURL(state.previewObjectUrl);
+      state.previewObjectUrl = URL.createObjectURL(rec.blob);
+
+      document.getElementById('previewTitle').textContent = rec.title;
+      const kindLabel = rec.folder === 'materials' ? 'Tananyag előnézet' : 'Kérdésbank előnézet';
+      document.getElementById('previewMeta').textContent = `${kindLabel} • ${rec.fileName} • ${formatBytes(rec.size)}`;
+      document.getElementById('previewDownloadBtn').onclick = () => downloadBankFile(id);
+
+      const body = document.getElementById('previewBody');
+      body.innerHTML = '';
+      const lower = rec.fileName.toLowerCase();
+      if (rec.mimeType.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.src = state.previewObjectUrl;
+        img.className = 'max-w-full max-h-[70vh] rounded-2xl shadow-md';
+        body.appendChild(img);
+      } else if (rec.mimeType === 'application/pdf' || lower.endsWith('.pdf')) {
+        const iframe = document.createElement('iframe');
+        iframe.src = state.previewObjectUrl;
+        iframe.className = 'w-full h-[70vh] rounded-2xl bg-white border border-stone-200';
+        body.appendChild(iframe);
+      } else if (rec.mimeType.startsWith('text/') || /\.(txt|md|json|csv|log|rtf)$/i.test(lower)) {
+        const text = await rec.blob.text();
+        const wrap = document.createElement('div');
+        wrap.className = 'w-full max-h-[70vh] overflow-auto bg-white p-5 rounded-2xl border border-stone-200 text-xs sm:text-sm text-slate-800 space-y-3';
+        if (/\.md$/i.test(lower)) {
+          const rendered = text
+            .split('\n')
+            .map(line => {
+              if (/^###\s+/.test(line)) return `<h4 class="font-extrabold text-rose-950 text-sm mt-2">${escapeHtml(line.replace(/^###\s+/, ''))}</h4>`;
+              if (/^##\s+/.test(line)) return `<h3 class="font-extrabold text-rose-950 text-base mt-3">${escapeHtml(line.replace(/^##\s+/, ''))}</h3>`;
+              if (/^#\s+/.test(line)) return `<h2 class="font-extrabold text-rose-950 text-lg mt-3">${escapeHtml(line.replace(/^#\s+/, ''))}</h2>`;
+              if (/^[-*]\s+/.test(line)) return `<li class="ml-5 list-disc">${escapeHtml(line.replace(/^[-*]\s+/, ''))}</li>`;
+              return `<p class="leading-relaxed">${escapeHtml(line)}</p>`;
+            })
+            .join('');
+          wrap.innerHTML = rendered;
+        } else {
+          const pre = document.createElement('pre');
+          pre.className = 'font-mono whitespace-pre-wrap';
+          pre.textContent = text;
+          wrap.appendChild(pre);
+        }
+        body.appendChild(wrap);
+      } else {
+        // Fallback: try extracting readable ASCII/UTF-8 snippets for Office/archive/unknown files so materials are still previewable
+        const rawText = await extractReadableTextFromRecord(rec);
+        if (rawText && rawText.trim().length > 20) {
+          const box = document.createElement('div');
+          box.className = 'w-full max-h-[70vh] overflow-auto bg-white p-5 rounded-2xl border border-stone-200 space-y-3';
+          box.innerHTML = `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-rose-950">Kinyert szöveges előnézet (a formázáshoz a Letöltés gomb is használható)</div><pre class="text-xs sm:text-sm font-mono whitespace-pre-wrap text-slate-800">${escapeHtml(rawText)}</pre>`;
+          body.appendChild(box);
+        } else {
+          body.innerHTML = `<div class="text-center p-8 space-y-3"><p class="text-sm font-bold text-slate-800">${escapeHtml(rec.fileName)}</p><p class="text-xs text-slate-500">Ehhez a formátumhoz nem érhető el közvetlen böngészős előnézet (${formatBytes(rec.size)}).</p></div>`;
+        }
+      }
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
+    async function deleteBankFile(id) {
+      if (!state.isAdmin) return;
+      await dbDelete(STORE_BANKS, id);
+      await refreshData();
+      showToast('Fájl törölve.', 'info');
+    }
+
+    async function deleteFolderAndContents(folderId) {
+      if (!state.isAdmin) return;
+      const descIds = collectDescendantFolderIds(folderId);
+      for (const b of state.banks) {
+        if (descIds.has(b.folderId ?? b.parentFolderId ?? null)) {
+          await dbDelete(STORE_BANKS, b.id);
+        }
+      }
+      for (const fId of descIds) {
+        await dbDelete(STORE_FOLDERS, fId);
+      }
+      if (state.selectedSubfolderId && descIds.has(state.selectedSubfolderId)) {
+        state.selectedSubfolderId = null;
+      }
+      await refreshData();
+      showToast('Almappa és tartalma törölve.', 'info');
+    }
+
+    async function deleteSubjectAndItsBanks(subjectId) {
+      if (!state.isAdmin) return;
+      for (const b of state.banks.filter(x => x.subjectId === subjectId)) await dbDelete(STORE_BANKS, b.id);
+      for (const f of state.folders.filter(x => x.subjectId === subjectId)) await dbDelete(STORE_FOLDERS, f.id);
+      await dbDelete(STORE_SUBJECTS, subjectId);
+      if (state.selectedSubjectId === subjectId) state.selectedSubjectId = null;
+      state.selectedSubfolderId = null;
+      await refreshData();
+      showToast('Tantárgy törölve.', 'info');
+    }
+
+    function openSubjectModal(subj) {
+      state.editingSubjectId = subj ? subj.id : null;
+      document.getElementById('subjectModalTitle').textContent = subj ? 'Tantárgy szerkesztése' : 'Új tantárgy';
+      document.getElementById('subjectModalSubtitle').textContent = `${state.selectedYear}. év • ${state.selectedSemester}. félév`;
+      document.getElementById('subjNameInput').value = subj ? subj.name : '';
+      document.getElementById('subjCodeInput').value = subj ? subj.code : '';
+      document.getElementById('subjTagInput').value = subj ? subj.tag : '';
+      document.getElementById('subjDescInput').value = subj ? subj.desc : '';
+      document.getElementById('subjectModal').classList.remove('hidden');
+    }
+
+    let pendingFolderContext = { subjectId: null, category: 'question_banks', parentFolderId: null };
+    function openFolderModal(subjectId, category, parentFolderId = null) {
+      pendingFolderContext = { subjectId, category, parentFolderId };
+      const subj = state.subjects.find(s => s.id === subjectId);
+      const catLabel = category === 'materials' ? 'Tananyagok' : 'Kérdésbankok';
+      document.getElementById('folderModalSubtitle').textContent = `${subj ? subj.name : ''} • ${catLabel}`;
+      document.getElementById('folderNameInput').value = '';
+      document.getElementById('folderModal').classList.remove('hidden');
+    }
+
+    function buildFolderOptionsHtml(subjectId, category, selectedId = null) {
+      const relevant = state.folders.filter(f => f.subjectId === subjectId && f.category === category);
+      let html = `<option value="">(Főmappa — gyökér)</option>`;
+      relevant.forEach(f => {
+        const pathNames = getFolderPath(f.id).map(x => x.name).join(' / ');
+        html += `<option value="${f.id}" ${f.id === selectedId ? 'selected' : ''}>📁 ${escapeHtml(pathNames)}</option>`;
+      });
+      return html;
+    }
+
+    function populateQaSubfolderSelect(subjectId, category, selectedId = null) {
+      document.getElementById('qaSubfolderSelect').innerHTML = buildFolderOptionsHtml(subjectId, category, selectedId);
+    }
+
+    function openAdminUploadModal(preselectedSubjectId = null, preselectedSubfolderId = null) {
+      document.getElementById('uploadYearSelect').value = String(state.selectedYear);
+      document.getElementById('uploadSemesterSelect').value = String(state.selectedSemester);
+      document.getElementById('uploadFolderSelect').value = state.selectedFolder;
+      document.getElementById('adminUploadFilesInput').value = '';
+      populateUploadSubjectSelect(preselectedSubjectId, preselectedSubfolderId);
+      document.getElementById('adminUploadModal').classList.remove('hidden');
+    }
+
+    function populateUploadSubjectSelect(preselectedId = null, preselectedSubfolderId = null) {
+      const y = Number(document.getElementById('uploadYearSelect').value);
+      const sem = Number(document.getElementById('uploadSemesterSelect').value);
+      const sel = document.getElementById('uploadSubjectSelect');
+      const list = state.subjects.filter(s => s.year === y && s.semester === sem);
+      sel.innerHTML = list.length
+        ? list.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')
+        : `<option value="">Nincs tantárgy ebben a félévben</option>`;
+      if (preselectedId && list.some(s => s.id === preselectedId)) sel.value = preselectedId;
+      populateUploadSubfolderSelect(preselectedSubfolderId);
+    }
+
+    function populateUploadSubfolderSelect(preselectedSubfolderId = null) {
+      const subjectId = document.getElementById('uploadSubjectSelect').value;
+      const category = document.getElementById('uploadFolderSelect').value;
+      const sfSel = document.getElementById('uploadSubfolderSelect');
+      sfSel.innerHTML = subjectId
+        ? buildFolderOptionsHtml(subjectId, category, preselectedSubfolderId)
+        : `<option value="">(Főmappa)</option>`;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function cleanLineArtifacts(str = '') {
+      return String(str || '')
+        .replace(/\uFFFD+/g, '')
+        .replace(/^[\s\-–—•*·▪►‣\d\.\)\]]+(?=[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű])/u, '')
+        .replace(/[„”"«»'’]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function restoreHungarianAccents(text = '') {
+      if (!text) return '';
+      const map = [
+        ['legerzekenyebb', 'legérzékenyebb'],
+        ['erzekenyseg', 'érzékenység'],
+        ['erzekeny', 'érzékeny'],
+        ['rezisztens', 'rezisztens'],
+        ['adhato', 'adható'],
+        ['adhatoak', 'adhatóak'],
+        ['kerdes', 'kérdés'],
+        ['kerdesek', 'kérdések'],
+        ['valasz', 'válasz'],
+        ['valaszok', 'válaszok'],
+        ['allatorvosi', 'állatorvosi'],
+        ['allatfaj', 'állatfaj'],
+        ['allatok', 'állatok'],
+        ['bakterium', 'baktérium'],
+        ['bakteriumok', 'baktériumok'],
+        ['fertozes', 'fertőzés'],
+        ['fertozesek', 'fertőzések'],
+        ['fertozo', 'fertőző'],
+        ['kezeles', 'kezelés'],
+        ['kezelesre', 'kezelésre'],
+        ['gyogyszer', 'gyógyszer'],
+        ['gyogyszerek', 'gyógyszerek'],
+        ['gyogyszertan', 'gyógyszertan'],
+        ['hatasmechanizmus', 'hatásmechanizmus'],
+        ['mellekhatas', 'mellékhatás'],
+        ['ellenjavallat', 'ellenjavallat'],
+        ['hatekony', 'hatékony'],
+        ['jellemzo', 'jellemző'],
+        ['igaz', 'igaz'],
+        ['hamis', 'hamis']
+      ];
+      let out = text;
+      for (const [plain, accented] of map) {
+        const re = new RegExp(`\\b${plain}\\b`, 'gi');
+        out = out.replace(re, (match) => {
+          if (match === match.toUpperCase() && match.length > 1) return accented.toUpperCase();
+          if (match[0] === match[0].toUpperCase()) return accented[0].toUpperCase() + accented.slice(1);
+          return accented;
+        });
+      }
+      return out;
+    }
+
+    function polishQuestionText(raw = '') {
+      let q = restoreHungarianAccents(cleanLineArtifacts(raw));
+      q = q.replace(/^(?:a\s+feltöltött\s+anyag\s+alapján\s+mi\s+jellemző\s+erre\s*:\s*)/i, '');
+      if (!q) return '';
+      q = q[0].toUpperCase() + q.slice(1);
+      if (!/[?.!]$/.test(q)) q += '?';
+      return q;
+    }
+
+    function polishAnswerText(raw = '') {
+      let a = restoreHungarianAccents(cleanLineArtifacts(raw));
+      a = a
+        .replace(/\s*[-–—]\s*(?:igaz|hamis)\.?\s*$/i, '')
+        .replace(/,?\s*(?:az\s+tuti|volt\s+tal[aá]n\s+a\s*\d+\.?|tal[aá]n|asszem|nem\s+biztos)[\s\?\.\!]*$/i, '')
+        .trim();
+      if (!a) return '';
+      return a[0].toUpperCase() + a.slice(1);
+    }
+
+    function isLineAQuestion(rawLine = '') {
+      const cleaned = cleanLineArtifacts(rawLine);
+      if (!cleaned) return false;
+      if (/^(?:k[eé]rd[eé]s|question|k)\s*[:\-–]/i.test(cleaned)) return true;
+      if (cleaned.endsWith('?')) return true;
+      return false;
+    }
+
+    function classifyQuestionTopic(question = '') {
+      const q = question.toLowerCase();
+      if (/gy[oó]gyszer|antibiotikum|penicillin|cefalosporin|hat[oó]anyag/.test(q)) return 'drug_or_agent';
+      if (/bakt[eé]rium|k[oó]rokoz[oó]|strepto|staph|clostridium|salmonella/.test(q)) return 'pathogen';
+      if (/mell[eé]khat[aá]s|ellenjavallat|toxikus/.test(q)) return 'adverse_or_contra';
+      return 'general';
+    }
+
+    function extractItemsFromDocumentText(text, sourceLabel) {
+      const items = [];
+      const cleanText = String(text || '').replace(/\r\n/g, '\n').trim();
+      if (!cleanText) return items;
+      const rawLines = cleanText.split('\n').map(l => l.trim()).filter(Boolean);
+
+      let currentQ = null;
+      let currentA = [];
+      const seenQuestions = new Set();
+      const pushItem = (kind, question, answer) => {
+        const qText = polishQuestionText(question);
+        const ansText = polishAnswerText(answer);
+        if (!qText || !ansText || qText.length < 6 || ansText.length < 2 || ansText.endsWith('?')) return;
+        const key = qText.toLowerCase();
+        if (seenQuestions.has(key)) return;
+        seenQuestions.add(key);
+        items.push({ kind, topic: classifyQuestionTopic(qText), question: qText, answer: ansText, source: sourceLabel });
+      };
+
+      const flushQA = () => {
+        if (currentQ && currentA.length > 0) {
+          pushItem('qa', currentQ, currentA.join('; '));
+        }
+        currentQ = null;
+        currentA = [];
+      };
+
+      for (const rawLine of rawLines) {
+        const explicitQ = rawLine.match(/^(?:[\-–—•*\d\.\)\s]*)(?:k[eé]rd[eé]s|question|k)\s*[:\-–]\s*(.+)$/i);
+        const explicitA = rawLine.match(/^(?:[\-–—•*\d\.\)\s]*)(?:helyes\s*)?(?:v[aá]lasz|answer|megold[aá]s|v)\s*[:\-–]\s*(.+)$/i);
+        if (explicitQ) { flushQA(); currentQ = explicitQ[1]; continue; }
+        if (explicitA) { if (currentQ) currentA.push(explicitA[1]); continue; }
+        if (isLineAQuestion(rawLine)) { flushQA(); currentQ = rawLine; continue; }
+        if (currentQ) {
+          const cleanedAns = polishAnswerText(rawLine);
+          if (cleanedAns && cleanedAns.length <= 220) currentA.push(cleanedAns);
+          else flushQA();
+        }
+      }
+      flushQA();
+
+      // Extract "Fogalom: definíció" or "Fogalom - magyarázat" pairs from content
+      for (const rawLine of rawLines) {
+        if (/^(?:k[eé]rd[eé]s|v[aá]lasz|question|answer)\s*[:\-–]/i.test(rawLine)) continue;
+        const defMatch = rawLine.match(/^(?:[\-–—•*\d\.\)\s]*)([A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9][^:\-–]{2,65}?)\s*(?::|–|—)\s*([^\n]{8,240})$/);
+        if (defMatch) {
+          const term = cleanLineArtifacts(defMatch[1]);
+          const def = defMatch[2].trim();
+          if (term && def && !def.endsWith('?')) {
+            pushItem('definition', `Mit jelent / mi jellemzi a(z) „${term}” fogalmat?`, def);
+          }
+        }
+      }
+
+      // Extract factual sentences from document body (no generic filename fallback)
+      const sentences = cleanText
+        .replace(/\n+/g, ' ')
+        .split(/(?<=[.!?])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length >= 22 && s.length <= 260 && !s.endsWith('?'));
+
+      for (const sent of sentences.slice(0, 40)) {
+        const cleanedSent = polishAnswerText(sent);
+        if (!cleanedSent) continue;
+        const words = cleanedSent.split(/\s+/).filter(Boolean);
+        const subjectPhrase = words.slice(0, Math.min(5, words.length)).join(' ');
+        pushItem('sentence', `Melyik állítás igaz a dokumentumban szereplő „${subjectPhrase}” témára?`, cleanedSent);
+      }
+
+      return items;
+    }
+
+    function generateSyntheticDistractors(item, neededCount) {
+      const ans = item.answer;
+      const pool = [
+        'Kizárólag per os alkalmazható, szisztémás hatása nincs',
+        'A sejtfalszintézis kompetitív gátlása révén hat',
+        'Csak akut mérgezés esetén ellenjavallt',
+        'A májenzimek induktora, csökkenti a plazmaszintet'
+      ];
+      return pool.map(polishAnswerText).filter(s => s && s.toLowerCase() !== ans.toLowerCase()).slice(0, neededCount);
+    }
+
+    function buildQuestionsFromExtractedItems(items, requestedCount) {
+      if (!items.length) return [];
+      const selected = shuffleArray(items).slice(0, Math.min(requestedCount, items.length));
+      return selected.map((item, idx) => {
+        const cleanCorrect = polishAnswerText(item.answer);
+        const seen = new Set([cleanCorrect.toLowerCase()]);
+        const distractors = [];
+        for (const other of shuffleArray(items)) {
+          const cand = polishAnswerText(other.answer);
+          if (cand && !seen.has(cand.toLowerCase()) && !cand.includes('?')) {
+            seen.add(cand.toLowerCase());
+            distractors.push(cand);
+          }
+          if (distractors.length === 3) break;
+        }
+        if (distractors.length < 3) {
+          for (const s of generateSyntheticDistractors({ ...item, answer: cleanCorrect }, 3 - distractors.length)) {
+            if (!seen.has(s.toLowerCase())) {
+              seen.add(s.toLowerCase());
+              distractors.push(s);
+            }
+          }
+        }
+        const options = shuffleArray([
+          { text: cleanCorrect, isCorrect: true },
+          ...distractors.map(d => ({ text: d, isCorrect: false }))
+        ]);
+        return {
+          id: `ptq-${idx}`,
+          type: options.length > 1 ? 'mc' : 'short',
+          question: polishQuestionText(item.question),
+          correctAnswer: cleanCorrect,
+          options,
+          source: item.source
+        };
+      });
+    }
+
+    async function extractReadableTextFromRecord(rec) {
+      if (!rec || !rec.blob) return '';
+      const lower = (rec.fileName || '').toLowerCase();
+      if (rec.mimeType?.startsWith('text/') || /\.(txt|md|json|csv|log)$/i.test(lower)) {
+        return await rec.blob.text();
+      }
+      try {
+        const buf = await rec.blob.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const decoder = new TextDecoder('utf-8', { fatal: false });
+        const decoded = decoder.decode(bytes);
+        // Extract XML text nodes if DOCX/XLSX-like zip, otherwise printable runs
+        const xmlMatches = Array.from(decoded.matchAll(/<(?:w:t|t|text)[^>]*>([^<]+)<\/(?:w:t|t|text)>/g)).map(m => m[1]);
+        if (xmlMatches.length >= 3) {
+          return xmlMatches.join(' ').replace(/\s+/g, ' ').trim();
+        }
+        const runs = decoded.match(/[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9][A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9 ,.;:?!()\-–—/]{12,}/g) || [];
+        return runs.slice(0, 120).join('\n');
+      } catch {
+        return '';
+      }
+    }
+
+    async function collectPracticeTestPool(scope, source) {
+      const subjectIds = scope === 'subject' && state.selectedSubjectId
+        ? [state.selectedSubjectId]
+        : state.subjects.filter(s => s.year === state.selectedYear && s.semester === state.selectedSemester).map(s => s.id);
+
+      const allowedFolders = source === 'both' ? ['question_banks', 'materials'] : [source];
+      const candidates = state.banks.filter(b =>
+        subjectIds.includes(b.subjectId) && allowedFolders.includes(b.folder || 'question_banks')
+      );
+
+      const items = [];
+      const scannedFiles = [];
+      const readableFiles = [];
+
+      for (const meta of candidates) {
+        scannedFiles.push(meta.fileName);
+        const rec = await dbGet(STORE_BANKS, meta.id);
+        const text = await extractReadableTextFromRecord(rec);
+        if (text && text.trim().length > 0) {
+          readableFiles.push(meta.fileName);
+          items.push(...extractItemsFromDocumentText(text, meta.fileName));
+        }
+      }
+
+
+      return { items, scannedFiles, readableFiles, subjectCount: subjectIds.length };
+    }
+
+    function stopPtTimer() {
+      if (state.practiceTest.timerId) {
+        clearInterval(state.practiceTest.timerId);
+        state.practiceTest.timerId = null;
+      }
+    }
+
+    function formatTimer(sec) {
+      const m = Math.floor(Math.max(0, sec) / 60);
+      const s = Math.max(0, sec) % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    async function updatePtPoolInfo() {
+      const scope = document.getElementById('ptScopeSelect').value;
+      const source = document.getElementById('ptSourceSelect').value;
+      const summaryEl = document.getElementById('ptPoolSummary');
+      const filesEl = document.getElementById('ptPoolFiles');
+      const warnBox = document.getElementById('ptEmptyWarning');
+      const warnDetail = document.getElementById('ptEmptyDetail');
+      const startBtn = document.getElementById('ptStartBtn');
+
+      const { items, scannedFiles, readableFiles, subjectCount } = await collectPracticeTestPool(scope, source);
+      summaryEl.textContent = `Források: ${subjectCount} tantárgy • ${scannedFiles.length} fájl (${readableFiles.length} olvasható) → ${items.length} kérdés generálható.`;
+      filesEl.textContent = readableFiles.length ? `Feldolgozott: ${readableFiles.join(', ')}` : '';
+      if (items.length === 0) {
+        warnBox.classList.remove('hidden');
+        warnDetail.textContent = 'Tölts fel .txt / .md / .csv kérdésbankot vagy tananyagot.';
+        startBtn.disabled = true;
+      } else {
+        warnBox.classList.add('hidden');
+        startBtn.disabled = false;
+      }
+    }
+
+    function openPracticeTestModal() {
+      stopPtTimer();
+      document.getElementById('ptTimerBadge').classList.add('hidden');
+      document.getElementById('ptSetupForm').classList.remove('hidden');
+      document.getElementById('ptRunner').classList.add('hidden');
+      document.getElementById('ptResults').classList.add('hidden');
+      document.getElementById('practiceTestModal').classList.remove('hidden');
+      updatePtPoolInfo();
+    }
+
+    function saveCurrentPtAnswer() {
+      const pt = state.practiceTest;
+      const q = pt.questions[pt.currentIndex];
+      if (q && q.type === 'short') pt.answers[pt.currentIndex] = document.getElementById('ptShortInput').value.trim();
+    }
+
+    function renderPtQuestion() {
+      const pt = state.practiceTest;
+      const q = pt.questions[pt.currentIndex];
+      if (!q) return;
+      document.getElementById('ptProgressText').textContent = `${pt.currentIndex + 1} / ${pt.questions.length}. kérdés`;
+      document.getElementById('ptQuestionSource').textContent = `Forrás: ${q.source}`;
+      document.getElementById('ptQuestionText').textContent = q.question;
+      const optBox = document.getElementById('ptOptionsBox');
+      const shortBox = document.getElementById('ptShortAnswerBox');
+      if (q.type === 'mc') {
+        optBox.classList.remove('hidden');
+        shortBox.classList.add('hidden');
+        const chosen = pt.answers[pt.currentIndex];
+        optBox.innerHTML = q.options.map((opt, idx) => `
+          <button type="button" data-pt-opt="${idx}" class="w-full text-left px-4 py-3 rounded-xl border text-sm cursor-pointer ${
+            chosen === idx ? 'bg-rose-950 text-amber-200 border-rose-950 font-bold' : 'bg-white hover:bg-amber-50 text-slate-800 border-stone-300'
+          }"><span class="font-mono font-bold mr-2">${String.fromCharCode(65 + idx)}.</span>${escapeHtml(opt.text)}</button>
+        `).join('');
+        optBox.querySelectorAll('[data-pt-opt]').forEach(btn => {
+          btn.onclick = () => { pt.answers[pt.currentIndex] = Number(btn.dataset.ptOpt); renderPtQuestion(); };
+        });
+      } else {
+        optBox.classList.add('hidden');
+        shortBox.classList.remove('hidden');
+        document.getElementById('ptShortInput').value = pt.answers[pt.currentIndex] || '';
+      }
+    }
+
+    function finishPracticeTest(autoSubmitted = false) {
+      saveCurrentPtAnswer();
+      stopPtTimer();
+      const pt = state.practiceTest;
+      let correct = 0;
+      const breakdownHtml = pt.questions.map((q, i) => {
+        const ans = pt.answers[i];
+        const isCorrect = q.type === 'mc' && typeof ans === 'number' && !!q.options[ans]?.isCorrect;
+        if (isCorrect) correct++;
+        const userText = q.type === 'mc' ? (q.options[ans]?.text || 'Nem válaszoltál') : (ans || 'Nem válaszoltál');
+        return `<div class="p-4 rounded-2xl border ${isCorrect ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'} text-xs space-y-1">
+          <p class="font-extrabold">${i + 1}. ${escapeHtml(q.question)}</p>
+          <p><strong>Válaszod:</strong> ${escapeHtml(userText)}</p>
+          <p><strong>Helyes válasz:</strong> ${escapeHtml(q.correctAnswer)}</p>
+        </div>`;
+      }).join('');
+      const percent = Math.round((correct / Math.max(1, pt.questions.length)) * 100);
+      document.getElementById('ptScorePercent').textContent = `${percent}%`;
+      document.getElementById('ptScoreSummary').textContent = `${correct} / ${pt.questions.length} helyes válasz`;
+      document.getElementById('ptBreakdownList').innerHTML = breakdownHtml;
+      document.getElementById('ptRunner').classList.add('hidden');
+      document.getElementById('ptResults').classList.remove('hidden');
+    }
+
+    function renderAdminModalLists() {
+      const pubList = document.getElementById('publicApplicationsList');
+      pubList.innerHTML = state.applications.length
+        ? state.applications.map(app => `<div class="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">${escapeHtml(app.name)} (${app.status})</div>`).join('')
+        : `<p class="text-xs text-slate-400">Még nincs jelentkezés.</p>`;
+      const adminList = document.getElementById('adminApprovalsList');
+      adminList.innerHTML = state.applications.length
+        ? state.applications.map(app => `<div class="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">${escapeHtml(app.name)} (${app.status})</div>`).join('')
+        : `<p class="text-xs text-slate-400 text-center py-6">Nincs beérkezett jelentkezés.</p>`;
+    }
+
+    function switchAdminModalTab(tabKey) {
+      document.getElementById('adminTabLogin').classList.toggle('hidden', tabKey !== 'login');
+      document.getElementById('adminTabApply').classList.toggle('hidden', tabKey !== 'apply');
+      document.getElementById('adminTabApprovals').classList.toggle('hidden', tabKey !== 'approvals');
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadRegisteredUsers();
+      loadApplications();
+      try {
+        state.db = await openDatabase();
+        await seedInitialDataIfEmpty();
+      } catch (err) {
+        showToast('IndexedDB hiba — a portál korlátozott módban fut.', 'error');
+      }
+
+      const authCard = document.getElementById('authCard');
+      const secretForm = document.getElementById('secretForm');
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const tabSecret = document.getElementById('authTabSecret');
+      const tabLogin = document.getElementById('authTabLogin');
+      const tabRegister = document.getElementById('authTabRegister');
+
+      const setAuthTab = (tab) => {
+        secretForm.classList.toggle('hidden', tab !== 'secret');
+        loginForm.classList.toggle('hidden', tab !== 'login');
+        registerForm.classList.toggle('hidden', tab !== 'register');
+      };
+
+      tabSecret.onclick = () => setAuthTab('secret');
+      tabLogin.onclick = () => setAuthTab('login');
+      tabRegister.onclick = () => setAuthTab('register');
+
+      const enterApp = async (method, email = '') => {
+        state.authMethod = method;
+        state.currentUserEmail = email;
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        updateAdminUIState();
+        await refreshData();
+      };
+
+      secretForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('secretPass');
+        if (inp.value.trim().toLowerCase() === SITE_PASSWORD.toLowerCase()) {
+          document.getElementById('secretError').classList.add('hidden');
+          await enterApp('secret', '');
+        } else {
+          document.getElementById('secretError').classList.remove('hidden');
+          authCard.classList.add('animate-shake');
+          setTimeout(() => authCard.classList.remove('animate-shake'), 360);
+        }
+      };
+
+      document.getElementById('toggleSecretVis').onclick = () => {
+        const inp = document.getElementById('secretPass');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      };
+      document.getElementById('toggleLoginVis').onclick = () => {
+        const inp = document.getElementById('loginPass');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      };
+
+      loginForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+        const pass = document.getElementById('loginPass').value;
+        const user = state.registeredUsers.find(u => u.email === email && u.password === pass);
+        if (!user) {
+          document.getElementById('loginError').classList.remove('hidden');
+          return;
+        }
+        await enterApp('account', email);
+      };
+
+      registerForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('regName').value.trim();
+        const year = Number(document.getElementById('regYear').value);
+        const email = document.getElementById('regEmail').value.trim().toLowerCase();
+        const password = document.getElementById('regPassword').value;
+        if (!isValidUnivetEmail(email)) return;
+        state.registeredUsers.push({ name, year, email, password, createdAt: Date.now() });
+        saveRegisteredUsers();
+        await enterApp('account', email);
+      };
+
+      document.getElementById('logoutBtn').onclick = () => {
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('authScreen').classList.remove('hidden');
+      };
+
+      document.getElementById('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderAll(); };
+      document.getElementById('adminModalTriggerBtn').onclick = () => { renderAdminModalLists(); document.getElementById('adminModal').classList.remove('hidden'); };
+      document.getElementById('adminModalClose').onclick = () => document.getElementById('adminModal').classList.add('hidden');
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => { btn.onclick = () => switchAdminModalTab(btn.dataset.adminTab); });
+
+      document.getElementById('adminLoginForm').onsubmit = (e) => {
+        e.preventDefault();
+        if (document.getElementById('adminCodeInput').value.trim() === MASTER_ADMIN_CODE) {
+          state.isAdmin = true;
+          state.adminLabel = 'Főadminisztrátor';
+          updateAdminUIState();
+          renderAll();
+          showToast('Admin mód aktiválva!', 'success');
+        }
+      };
+
+      document.getElementById('exitAdminModeBtn').onclick = () => { state.isAdmin = false; updateAdminUIState(); renderAll(); };
+      document.getElementById('subjectModalCancel').onclick = () => document.getElementById('subjectModal').classList.add('hidden');
+      document.getElementById('folderModalCancel').onclick = () => document.getElementById('folderModal').classList.add('hidden');
+      document.getElementById('qaModalCancel').onclick = () => document.getElementById('qaModal').classList.add('hidden');
+      document.getElementById('adminUploadClose').onclick = () => document.getElementById('adminUploadModal').classList.add('hidden');
+      document.getElementById('adminUploadCancel').onclick = () => document.getElementById('adminUploadModal').classList.add('hidden');
+      document.getElementById('previewCloseBtn').onclick = () => document.getElementById('previewModal').classList.add('hidden');
+
+      document.getElementById('headerPracticeTestBtn').onclick = openPracticeTestModal;
+      document.getElementById('practiceTestTriggerBtn').onclick = openPracticeTestModal;
+      document.getElementById('ptCloseBtn').onclick = () => document.getElementById('practiceTestModal').classList.add('hidden');
+      document.getElementById('ptCancelBtn').onclick = () => document.getElementById('practiceTestModal').classList.add('hidden');
+      document.getElementById('ptDoneBtn').onclick = () => document.getElementById('practiceTestModal').classList.add('hidden');
+      document.getElementById('ptRetryBtn').onclick = openPracticeTestModal;
+      document.getElementById('ptScopeSelect').onchange = updatePtPoolInfo;
+      document.getElementById('ptSourceSelect').onchange = updatePtPoolInfo;
+
+      document.getElementById('ptSetupForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const scope = document.getElementById('ptScopeSelect').value;
+        const source = document.getElementById('ptSourceSelect').value;
+        const count = Number(document.getElementById('ptCountInput').value) || 10;
+        const { items } = await collectPracticeTestPool(scope, source);
+        const questions = buildQuestionsFromExtractedItems(items, count);
+        if (!questions.length) return;
+        state.practiceTest.questions = questions;
+        state.practiceTest.answers = questions.map(q => (q.type === 'mc' ? null : ''));
+        state.practiceTest.currentIndex = 0;
+        document.getElementById('ptSetupForm').classList.add('hidden');
+        document.getElementById('ptRunner').classList.remove('hidden');
+        renderPtQuestion();
+      };
+
+      document.getElementById('ptPrevBtn').onclick = () => {
+        saveCurrentPtAnswer();
+        if (state.practiceTest.currentIndex > 0) { state.practiceTest.currentIndex -= 1; renderPtQuestion(); }
+      };
+      document.getElementById('ptNextBtn').onclick = () => {
+        saveCurrentPtAnswer();
+        if (state.practiceTest.currentIndex < state.practiceTest.questions.length - 1) { state.practiceTest.currentIndex += 1; renderPtQuestion(); }
+      };
+      document.getElementById('ptFinishBtn').onclick = () => finishPracticeTest(false);
+    });
+  </script>
+</body>
+</html>
