@@ -1753,7 +1753,7 @@
       const corpusText = docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---\n${d.text}`).join('\n\n');
 
       return [
-        `Olvasd be és dolgozd fel a mellékelt feltöltött dokumentumokat. Ha a dokumentum már tartalmaz tesztkérdéseket/válaszokat, azokból indulj ki és pontosítsd/egészítsd ki őket; egyébként a dokumentum tényeiből készíts pontosan ${count} darab, magyar nyelvű, ${levelDesc} feleletválasztós (4 opciós) próbateszt-kérdést.`,
+        `Olvasd be és dolgozd fel a mellékelt feltöltött dokumentumokat. Ha a dokumentum már tartalmaz kérdéseket (pl. "Melyiknél kell mindenképpen AB?"), akkor PONTOSAN azt a kérdést használd kérdésként (ne írj elé "Melyik állítás felel meg..." bevezetőt), és adj hozzá 4 logikus választ, amelyek közül CSAK 1 helyes és 3 szakmailag hihető zavaró opció. Ha nincs kész kérdés, készíts pontosan ${count} darab, magyar nyelvű, ${levelDesc} feleletválasztós (4 opciós) próbateszt-kérdést.`,
         `Szabályok: ne találj ki a dokumentumokban nem szereplő tényeket; minden kérdésnek legyen 1 egyértelműen helyes válasza és 3 szakmailag plauzibilis zavaró opciója; adj rövid állatorvosi magyarázatot (explanation).`,
         `Válaszolj KIZÁRÓLAG érvényes JSON tömb formátumban: [{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]`,
         corpusText
@@ -1853,44 +1853,110 @@
       }
 
       // 5. Helyi tartalék (csak ha nincs kulcs / local mód)
-      let chunks = docs
-        .flatMap(d => d.text.split(/(?<=[.!?])\s+|\n+/).map(s => ({ s: s.trim(), src: d.fileName })))
-        .filter(x => x.s.length >= 12 && x.s.length <= 260 && !isXmlNoiseText(x.s));
+      const rawLines = docs
+        .flatMap(d => d.text.split(/\r?\n+/).map(line => ({ line: line.trim(), src: d.fileName })))
+        .filter(x => x.line.length >= 6 && !isXmlNoiseText(x.line));
 
-      if (!chunks.length) {
-        chunks = docs.map(d => ({
-          s: `${d.fileName} tartalmának klinikai és elméleti összefoglalása`,
-          src: d.fileName
-        }));
+      const qaPairs = [];
+      const questionPatterns = [
+        /^(?:\d+[.)\s-]+)?(.+\?)\s*$/i,
+        /^(?:kérdés|question)\s*[:\-]\s*(.+)$/i
+      ];
+
+      for (let i = 0; i < rawLines.length; i++) {
+        const cur = rawLines[i];
+        let qText = null;
+        for (const pat of questionPatterns) {
+          const m = cur.line.match(pat);
+          if (m && m[1].trim().length >= 8) {
+            qText = m[1].trim();
+            break;
+          }
+        }
+        if (qText) {
+          const answerParts = [];
+          for (let j = i + 1; j < rawLines.length && j <= i + 4; j++) {
+            const nxt = rawLines[j].line;
+            if (/^(?:\d+[.)\s-]+)?[^?]+\?\s*$/.test(nxt)) break;
+            if (/^(?:válasz|answer|megoldás|helyes)\s*[:\-]/i.test(nxt)) {
+              answerParts.push(nxt.replace(/^(?:válasz|answer|megoldás|helyes)\s*[:\-]\s*/i, '').trim());
+            } else if (answerParts.length === 0 && nxt.length >= 4 && nxt.length <= 240) {
+              answerParts.push(nxt);
+            }
+          }
+          const ans = answerParts.join(' ').trim();
+          if (ans.length >= 3) {
+            qaPairs.push({ question: qText, answer: ans, source: cur.src });
+          }
+        }
       }
 
-      const questions = Array.from({ length: count }, (_, i) => {
-        const entry = chunks[i % chunks.length];
-        const distractors = chunks
-          .filter((_, j) => j !== (i % chunks.length))
-          .slice(0, 3)
-          .map(x => x.s);
-        const fallbackPool = [
-          'Kizárólag ellenjavallt alkalmazás a dokumentum szerint',
-          'Nem szerepel a megadott forrásanyagban',
-          'Csak kombinált terápia mellett elfogadott'
-        ];
-        while (distractors.length < 3) distractors.push(fallbackPool[distractors.length]);
-        const opts = [
-          { text: entry.s, isCorrect: true },
-          ...distractors.map(t => ({ text: t, isCorrect: false }))
-        ];
-        return {
-          id: `loc-${i}`,
-          question: level === 'exam'
-            ? `Állatorvosi vizsgakérdés (${entry.src}): Melyik állítás felel meg a feltöltött dokumentumnak?`
-            : `Kollokviumi kérdés (${entry.src}): Mi a pontos megállapítás a forrásban?`,
-          options: opts,
-          correctAnswer: entry.s,
-          explanation: 'Helyi tartalék generátor (adj meg Gemini AIza... vagy ChatGPT sk-... kulcsot a teljes AI vizsgakérdésekhez).',
-          source: entry.src
-        };
-      });
+      const poolAnswers = Array.from(new Set([
+        ...qaPairs.map(p => p.answer),
+        ...docs.flatMap(d => d.text.split(/(?<=[.!?])\s+|\n+/))
+          .map(s => s.trim())
+          .filter(s => s.length >= 15 && s.length <= 220 && !isXmlNoiseText(s) && !s.endsWith('?'))
+      ]));
+
+      const genericDistractors = [
+        'Kizárólag tüneti kezelés javasolt, antimikrobiális szer nem indokolt',
+        'A dokumentum szerint csak lokális fertőtlenítés elegendő',
+        'Csak profilaktikus dózisban alkalmazható, terápiásan nem',
+        'Kizárólag baromfifajokban engedélyezett kombináció'
+      ];
+
+      const questions = [];
+      if (qaPairs.length > 0) {
+        for (let i = 0; i < count; i++) {
+          const pair = qaPairs[i % qaPairs.length];
+          const distractors = poolAnswers.filter(a => a !== pair.answer).slice(0, 3);
+          let gIdx = 0;
+          while (distractors.length < 3 && gIdx < genericDistractors.length) {
+            const cand = genericDistractors[gIdx++];
+            if (cand !== pair.answer && !distractors.includes(cand)) distractors.push(cand);
+          }
+          const rot = i % 4;
+          const rawOpts = [pair.answer, ...distractors.slice(0, 3)];
+          const rotated = rawOpts.map((_, k) => rawOpts[(k + rot) % rawOpts.length]);
+          const correctIndex = rotated.indexOf(pair.answer);
+          questions.push({
+            id: `loc-qa-${i}`,
+            question: pair.question,
+            options: rotated.map((t, idx) => ({ text: t, isCorrect: idx === correctIndex })),
+            correctAnswer: pair.answer,
+            explanation: `A(z) ${pair.source} dokumentum alapján a helyes válasz: ${pair.answer}`,
+            source: pair.source
+          });
+        }
+      } else {
+        const chunks = poolAnswers.length
+          ? poolAnswers.map((s, idx) => ({ s, src: docs[idx % docs.length].fileName }))
+          : docs.map(d => ({ s: `${d.fileName} tartalmának összefoglalása`, src: d.fileName }));
+
+        for (let i = 0; i < count; i++) {
+          const entry = chunks[i % chunks.length];
+          const distractors = chunks.filter((_, j) => j !== (i % chunks.length)).slice(0, 3).map(x => x.s);
+          let gIdx = 0;
+          while (distractors.length < 3 && gIdx < genericDistractors.length) {
+            const cand = genericDistractors[gIdx++];
+            if (cand !== entry.s && !distractors.includes(cand)) distractors.push(cand);
+          }
+          const rot = i % 4;
+          const rawOpts = [entry.s, ...distractors.slice(0, 3)];
+          const rotated = rawOpts.map((_, k) => rawOpts[(k + rot) % rawOpts.length]);
+          const correctIndex = rotated.indexOf(entry.s);
+          questions.push({
+            id: `loc-${i}`,
+            question: level === 'exam'
+              ? `Melyik állítás a legpontosabb a(z) ${entry.src} dokumentum alapján?`
+              : `Mit rögzít a forrásanyag a témáról?`,
+            options: rotated.map((t, idx) => ({ text: t, isCorrect: idx === correctIndex })),
+            correctAnswer: entry.s,
+            explanation: 'Helyi tartalék generátor (Gemini AIza... vagy ChatGPT sk-... kulccsal még pontosabb klinikai kérdéseket készít).',
+            source: entry.src
+          });
+        }
+      }
       return { questions, engine: 'Helyi tartalék (kulcs nélkül)' };
     }
 
