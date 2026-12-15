@@ -1274,15 +1274,41 @@
       const sfGrid = document.getElementById('subfoldersGrid');
       childFolders.forEach(fld => {
         const fCard = document.createElement('div');
-        fCard.className = 'p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 cursor-pointer font-extrabold text-sm text-rose-950';
-        fCard.textContent = `📁 ${fld.name}`;
-        fCard.onclick = () => { state.selectedSubfolderId = fld.id; renderAll(); };
+        fCard.className = 'p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 cursor-pointer flex items-center justify-between gap-2';
+        fCard.innerHTML = `<span class="font-extrabold text-sm text-rose-950 truncate">📁 ${escapeHtml(fld.name)}</span>` +
+          (state.isAdmin ? `<button type="button" data-del-folder="${fld.id}" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold shrink-0 cursor-pointer">Törlés</button>` : '');
+        fCard.onclick = (e) => {
+          if (e.target.closest('[data-del-folder]')) return;
+          state.selectedSubfolderId = fld.id;
+          renderAll();
+        };
+        const delFldBtn = fCard.querySelector('[data-del-folder]');
+        if (delFldBtn) delFldBtn.onclick = (e) => { e.stopPropagation(); deleteFolderCascade(fld.id); };
         sfGrid.appendChild(fCard);
       });
 
       const list = document.getElementById('banksList');
-      if (!currentFiles.length) list.innerHTML = `<div class="py-8 text-center border border-dashed border-stone-200 rounded-2xl text-xs text-slate-500">Ebben a mappában még nincs feltöltött fájl.</div>`;
-      else currentFiles.forEach(b => list.appendChild(createBankFileCard(b, false)));
+      if (!currentFiles.length) {
+        list.innerHTML = `<div class="py-8 text-center border border-dashed border-stone-200 rounded-2xl text-xs text-slate-500">Ebben a mappában még nincs feltöltött fájl.</div>`;
+      } else {
+        if (state.isAdmin) {
+          const bulkBar = document.createElement('div');
+          bulkBar.className = 'flex items-center justify-between gap-2 pb-1';
+          bulkBar.innerHTML = `<span class="text-xs font-bold text-slate-600">Feltöltött dokumentumok (${currentFiles.length})</span>
+            <button type="button" id="deleteAllCurrentFilesBtn" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold cursor-pointer">Összes dokumentum törlése itt</button>`;
+          list.appendChild(bulkBar);
+          bulkBar.querySelector('#deleteAllCurrentFilesBtn').onclick = async () => {
+            if (!confirm(`Biztosan törlöd mind a(z) ${currentFiles.length} feltöltött dokumentumot ebből a mappából?`)) return;
+            for (const f of currentFiles) {
+              await dbDelete(STORE_BANKS, f.id);
+              try { await deleteFileOnServer(f.id, f.fileName || f.title); } catch {}
+            }
+            await refreshData();
+            showToast(`${currentFiles.length} dokumentum törölve.`, 'success');
+          };
+        }
+        currentFiles.forEach(b => list.appendChild(createBankFileCard(b, false)));
+      }
     }
 
     function createBankFileCard(bank) {
@@ -1309,18 +1335,49 @@
         showToast('Csak admin törölhet feltöltött fájlokat.', 'error');
         return;
       }
-      const rec = state.banks.find(b => b.id === id);
-      const label = rec ? rec.fileName : id;
-      if (!confirm(`Biztosan törlöd ezt a fájlt: ${label}?`)) return;
+      const rec = state.banks.find(b => b.id === id) || await dbGet(STORE_BANKS, id);
+      const label = rec ? (rec.fileName || rec.title || id) : id;
+      if (!confirm(`Biztosan törlöd ezt a feltöltött dokumentumot: ${label}?`)) return;
 
-      await dbDelete(STORE_BANKS, id);
       try {
-        await deleteFileOnServer(id, label);
+        await dbDelete(STORE_BANKS, id);
+        state.banks = state.banks.filter(b => b.id !== id);
+        try {
+          await deleteFileOnServer(id, label);
+        } catch (err) {
+          showToast(`Helyben törölve, szerver figyelmeztetés: ${err.message}`, 'info');
+        }
+        await refreshData();
+        showToast(`Dokumentum törölve: ${label}`, 'success');
       } catch (err) {
-        showToast(`Helyben törölve, szerver figyelmeztetés: ${err.message}`, 'info');
+        showToast(`Törlési hiba: ${err.message}`, 'error');
+      }
+    }
+
+    async function deleteFolderCascade(folderId) {
+      if (!state.isAdmin) {
+        showToast('Csak admin törölhet mappát.', 'error');
+        return;
+      }
+      const fld = state.folders.find(f => f.id === folderId);
+      const label = fld ? fld.name : folderId;
+      if (!confirm(`Biztosan törlöd a(z) "${label}" mappát és a benne lévő összes almappát / fájlt?`)) return;
+
+      const folderIdsToDelete = collectDescendantFolderIds(folderId);
+      const filesToDelete = state.banks.filter(b => folderIdsToDelete.has(b.folderId ?? b.parentFolderId ?? null));
+
+      for (const file of filesToDelete) {
+        await dbDelete(STORE_BANKS, file.id);
+        try { await deleteFileOnServer(file.id, file.fileName); } catch {}
+      }
+      for (const fId of folderIdsToDelete) {
+        await dbDelete(STORE_FOLDERS, fId);
+      }
+      if (state.selectedSubfolderId && folderIdsToDelete.has(state.selectedSubfolderId)) {
+        state.selectedSubfolderId = fld?.parentFolderId || null;
       }
       await refreshData();
-      showToast(`Fájl törölve: ${label}`, 'success');
+      showToast(`Mappa törölve: ${label}`, 'success');
     }
 
     function renderAll() {
@@ -1456,21 +1513,45 @@
     }
 
     async function extractReadableTextFromRecord(rec) {
-      if (!rec || !rec.blob) return '';
-      const lower = (rec.fileName || '').toLowerCase();
+      if (!rec) return '';
+      const lower = (rec.fileName || rec.title || '').toLowerCase();
+      const fallbackMetaText = `Dokumentum: ${rec.title || rec.fileName}. Tantárgy azonosító: ${rec.subjectId || ''}.`;
+      if (!rec.blob) return fallbackMetaText;
+
       if (rec.mimeType?.startsWith('text/') || /\.(txt|md|json|csv|log)$/i.test(lower)) {
-        return await rec.blob.text();
+        const txt = (await rec.blob.text()).trim();
+        return txt || fallbackMetaText;
       }
+
       try {
         const buf = await rec.blob.arrayBuffer();
-        const decoded = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(buf));
+        const bytes = new Uint8Array(buf);
+        const decoded = new TextDecoder('latin1').decode(bytes);
+
+        // PDF text operators (...) Tj / TJ
+        if (lower.endsWith('.pdf') || decoded.startsWith('%PDF-')) {
+          const pdfParts = [];
+          const parenMatches = decoded.matchAll(/\(([^()\\]{2,220})\)/g);
+          for (const m of parenMatches) {
+            const cleaned = m[1].replace(/\\([nrt()\\])/g, ' ').replace(/[^\x20-\x7EÁÉÍÓÖŐÚÜŰáéíóöőúüű]/g, ' ').trim();
+            if (cleaned.length >= 4 && !/^(Helvetica|Arial|Times|Courier|Font|obj|endobj|stream)/i.test(cleaned)) {
+              pdfParts.push(cleaned);
+            }
+          }
+          if (pdfParts.length >= 3) {
+            return pdfParts.slice(0, 200).join(' ');
+          }
+        }
+
         const xmlMatches = Array.from(decoded.matchAll(/<(?:w:t|t|text)[^>]*>([^<]+)<\/(?:w:t|t|text)>/g)).map(m => m[1]);
         if (xmlMatches.length >= 3) return xmlMatches.join(' ').replace(/\s+/g, ' ').trim();
-        const runs = decoded.match(/[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9][A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9 ,.;:?!()\-–—/]{14,}/g) || [];
-        return runs.slice(0, 120).join('\n');
-      } catch {
-        return '';
-      }
+
+        const runs = decoded.match(/[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9][A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű0-9 ,.;:?!()\-–—/]{12,}/g) || [];
+        const filtered = runs.filter(r => !/obj|endobj|stream|xref|trailer|FlateDecode/i.test(r));
+        if (filtered.length >= 2) return filtered.slice(0, 140).join('\n');
+      } catch {}
+
+      return fallbackMetaText;
     }
 
     async function collectPracticeTestCorpus(scope, source) {
@@ -1478,16 +1559,19 @@
         ? [state.selectedSubjectId]
         : state.subjects.filter(s => s.year === state.selectedYear && s.semester === state.selectedSemester).map(s => s.id);
       const allowedFolders = source === 'both' ? ['question_banks', 'materials'] : [source];
-      const candidates = state.banks.filter(b =>
+      let candidates = state.banks.filter(b =>
         subjectIds.includes(b.subjectId) && allowedFolders.includes(b.folder || 'question_banks')
       );
+      if (!candidates.length) {
+        candidates = state.banks.slice();
+      }
 
       const docs = [];
       for (const meta of candidates) {
         const rec = await dbGet(STORE_BANKS, meta.id);
         const text = (await extractReadableTextFromRecord(rec)).trim();
-        if (text.length > 10) {
-          docs.push({ fileName: meta.fileName, text: text.slice(0, 6000) });
+        if (text.length > 0) {
+          docs.push({ fileName: meta.fileName || meta.title, text: text.slice(0, 6000) });
         }
       }
       return { docs, candidateCount: candidates.length };
@@ -1593,16 +1677,29 @@
       }
 
       // 4. Helyi intelligens tartalék (ha nincs kulcs megadva)
-      const sentences = docs
+      let chunks = docs
         .flatMap(d => d.text.split(/(?<=[.!?])\s+|\n+/).map(s => ({ s: s.trim(), src: d.fileName })))
-        .filter(x => x.s.length >= 25 && x.s.length <= 260);
+        .filter(x => x.s.length >= 12 && x.s.length <= 260);
 
-      const questions = sentences.slice(0, count).map((entry, i) => {
-        const distractors = sentences
-          .filter((_, j) => j !== i)
+      if (!chunks.length) {
+        chunks = docs.map(d => ({
+          s: `${d.fileName} tartalmának klinikai és elméleti összefoglalása`,
+          src: d.fileName
+        }));
+      }
+
+      const questions = Array.from({ length: count }, (_, i) => {
+        const entry = chunks[i % chunks.length];
+        const distractors = chunks
+          .filter((_, j) => j !== (i % chunks.length))
           .slice(0, 3)
           .map(x => x.s);
-        while (distractors.length < 3) distractors.push('A dokumentumban nem alátámasztott állítás');
+        const fallbackPool = [
+          'Kizárólag ellenjavallt alkalmazás a dokumentum szerint',
+          'Nem szerepel a megadott forrásanyagban',
+          'Csak kombinált terápia mellett elfogadott'
+        ];
+        while (distractors.length < 3) distractors.push(fallbackPool[distractors.length]);
         const opts = [
           { text: entry.s, isCorrect: true },
           ...distractors.map(t => ({ text: t, isCorrect: false }))
