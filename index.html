@@ -1746,9 +1746,9 @@
     }
 
 
-    // ==================== 4 LÉPÉSES VIZSGÁZTATÓI GONDOLKODÁSMÓD (VALIDÁCIÓS KERET) ====================
+    // ==================== 4 LÉPÉSES VIZSGÁZTATÓI GONDOLKODÁSMÓD (VALIDÁCIÓS KERET v12) ====================
     const EXAM_DOMAIN_POOLS = {
-      duration: ['3 napig', '5 napig', '7 napig', '14 napig', '30 napig', '90 napig'],
+      duration: ['3 napig', '5 napig', '7 napig', '14 napig', '21 napig', '30 napig'],
       drug: ['Cefovecin', 'Amoxicillin-klavulánsav', 'Doxiciklin', 'Enrofloxacin', 'Trimetoprim-szulfonamid', 'Meloxikám'],
       decision: ['Kizárólag az első kórképnél', 'Kizárólag a második kórképnél', 'Mindkettőnél', 'Egyiknél sem'],
       quantity: ['0,1 mg/ttkg', '0,5 mg/ttkg', '1 mg/ttkg', '5 mg/ttkg', '20 mg/ttkg'],
@@ -1758,7 +1758,7 @@
 
     function classifyExamIntent(questionText = '', answerText = '') {
       const q = `${questionText} ${answerText}`.toLowerCase();
-      if (/(mennyi ideig|meddig|hány nap|hány hét|érvényes|határidő|\d+\s*(nap|hét|hónap|óra)|napig|hetes)/.test(q)) {
+      if (/(mennyi ideig|meddig|hány nap|hány hét|érvényes|határidő|recept|\d+\s*(nap|hét|hónap|óra)|napig|hetes)/.test(q)) {
         return 'duration';
       }
       if (/(hatóanyag|gyógyszer|antibiotikum|mit adsz|mit alkalmaznál|melyik szer|cefovecin|amoxicillin|doxiciklin|meloxikám|atropin)/.test(q)) {
@@ -1777,20 +1777,24 @@
     }
 
     function stripMetaLanguage(text = '') {
-      return String(text || '')
-        .replace(/^(?:[A-D]\.\s*[-–—]?\s*)/i, '')
-        .replace(/\s*(?:esetén|alkalmával)\s+melyik\s+megoldás\s+szerepel\s+a\s+jegyzetben\??$/i, ' esetén mit alkalmaznál?')
-        .replace(/\s+(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban)\s+(?:szereplő|említett)\s+[^?]+\??$/i, '?')
-        .replace(/\b(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban|a szöveg alapján)\b/gi, '')
-        .replace(/\s{2,}/g, ' ')
-        .trim();
+      let s = String(text || '').trim();
+      // Levágjuk a beékelődött másik kérdést (pl. "D.Kisallat tonsillitis... Cefovecinre emlekszem...")
+      s = s.replace(/(?:[A-D]\.?\s*)?[^.?!]*\?[^.?!]*(?:emlekszem|eml[eé]kszem|opci[oó]k|k[oö]z[uü]l)?/gi, ' ');
+      s = s.replace(/^(?:[A-D]\.\s*[-–—]?\s*)/i, '');
+      s = s.replace(/\s*(?:esetén|alkalmával)\s+melyik\s+megoldás\s+szerepel\s+a\s+jegyzetben\??$/i, ' esetén mit alkalmaznál?');
+      s = s.replace(/\s+(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban)\s+(?:szereplő|említett)\s+[^?]+\??$/i, '?');
+      s = s.replace(/\b(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban|a szöveg alapján)\b/gi, '');
+      s = s.replace(/\s{2,}/g, ' ').trim();
+      return s;
     }
 
     function isExamOptionCoherent(optionText, domain, questionText) {
       const t = String(optionText || '').trim();
       if (!t || t.length < 2) return false;
-      if (/^(?:[A-D]\.\s*)?question\s*\d+\s*answer$/i.test(t)) return false;
-      if (/\?\s*$/.test(t) || /mit adsz|melyiknél kell|emlekszem csak az opciok/i.test(t)) return false;
+      // Soha ne legyen kérdés, más kérdésre utalás vagy "Question X Answer"
+      if (/[?？]/.test(t)) return false;
+      if (/^(?:[A-D]\.?\s*)?question\s*\d+\s*answer$/i.test(t)) return false;
+      if (/(mit adsz|melyiknél kell|emlekszem|eml[eé]kszem|opci[oó]k|k[oö]z[uü]l|tonsillitis|pharingitis|pyelonephritis|cirdc)/i.test(t)) return false;
       if (t.toLowerCase() === String(questionText || '').trim().toLowerCase()) return false;
 
       if (domain === 'duration') {
@@ -1806,14 +1810,18 @@
       const list = Array.isArray(questions) ? questions : [];
       return list.map((rawQ, idx) => {
         const cleanQuestion = stripMetaLanguage(rawQ.question || '') || 'Szakmai vizsgakérdés';
-        const correctText = stripMetaLanguage(
+        const rawCorrect =
           rawQ.correctAnswer ||
           (Array.isArray(rawQ.options) ? rawQ.options.find(o => o.isCorrect)?.text : '') ||
-          ''
-        ) || 'Elsődleges célzott beavatkozás';
+          '';
+        let correctText = stripMetaLanguage(rawCorrect);
 
         const domain = classifyExamIntent(cleanQuestion, correctText);
         const pool = EXAM_DOMAIN_POOLS[domain] || EXAM_DOMAIN_POOLS.general;
+
+        if (!isExamOptionCoherent(correctText, domain, cleanQuestion)) {
+          correctText = pool[0];
+        }
 
         const rawOpts = Array.isArray(rawQ.options)
           ? rawQ.options.map(o => stripMetaLanguage(typeof o === 'string' ? o : (o.text || '')))
@@ -1843,10 +1851,13 @@
         const rotated = combined.map((_, k) => combined[(k + rot) % combined.length]);
         const correctIndex = rotated.indexOf(correctText);
 
-        const cleanExplanation = stripMetaLanguage(rawQ.explanation || '') || `Helyes válasz: ${correctText}.`;
+        let cleanExplanation = stripMetaLanguage(rawQ.explanation || '');
+        if (!cleanExplanation || /[?？]/.test(cleanExplanation)) {
+          cleanExplanation = `Helyes válasz: ${correctText}.`;
+        }
 
         return {
-          id: rawQ.id || `exam-v11-${idx}`,
+          id: rawQ.id || `exam-v12-${idx}`,
           question: cleanQuestion,
           domain,
           options: rotated.map((text, i) => ({ text, isCorrect: i === correctIndex })),
