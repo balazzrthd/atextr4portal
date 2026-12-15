@@ -1745,6 +1745,118 @@
       return { docs, candidateCount: candidates.length };
     }
 
+
+    // ==================== 4 LÉPÉSES VIZSGÁZTATÓI GONDOLKODÁSMÓD (VALIDÁCIÓS KERET) ====================
+    const EXAM_DOMAIN_POOLS = {
+      duration: ['3 napig', '5 napig', '7 napig', '14 napig', '30 napig', '90 napig'],
+      drug: ['Cefovecin', 'Amoxicillin-klavulánsav', 'Doxiciklin', 'Enrofloxacin', 'Trimetoprim-szulfonamid', 'Meloxikám'],
+      decision: ['Kizárólag az első kórképnél', 'Kizárólag a második kórképnél', 'Mindkettőnél', 'Egyiknél sem'],
+      quantity: ['0,1 mg/ttkg', '0,5 mg/ttkg', '1 mg/ttkg', '5 mg/ttkg', '20 mg/ttkg'],
+      mechanism: ['Kompetitív receptor-antagonizmus', 'Reverzibilis enzim-gátlás', 'Sejtfalszintézis-gátlás', 'Fehérjeszintézis-gátlás'],
+      general: ['Elsődleges célzott beavatkozás', 'Kiegészítő tüneti kezelés', 'Csak célzott tenyésztés után', 'Ellenjavallt önállóan']
+    };
+
+    function classifyExamIntent(questionText = '', answerText = '') {
+      const q = `${questionText} ${answerText}`.toLowerCase();
+      if (/(mennyi ideig|meddig|hány nap|hány hét|érvényes|határidő|\d+\s*(nap|hét|hónap|óra)|napig|hetes)/.test(q)) {
+        return 'duration';
+      }
+      if (/(hatóanyag|gyógyszer|antibiotikum|mit adsz|mit alkalmaznál|melyik szer|cefovecin|amoxicillin|doxiciklin|meloxikám|atropin)/.test(q)) {
+        return 'drug';
+      }
+      if (/(kell-e|melyiknél|pyelonephritis|cirdc|mindkettő|egyik sem|indikált)/.test(q)) {
+        return 'decision';
+      }
+      if (/(dózis|adag|mg\/ttkg|ml\/kg|koncentráció|hőmérséklet|°c)/.test(q)) {
+        return 'quantity';
+      }
+      if (/(hatásmechanizmus|mechanizmus|antagonista|gátló|receptor)/.test(q)) {
+        return 'mechanism';
+      }
+      return 'general';
+    }
+
+    function stripMetaLanguage(text = '') {
+      return String(text || '')
+        .replace(/^(?:[A-D]\.\s*[-–—]?\s*)/i, '')
+        .replace(/\s*(?:esetén|alkalmával)\s+melyik\s+megoldás\s+szerepel\s+a\s+jegyzetben\??$/i, ' esetén mit alkalmaznál?')
+        .replace(/\s+(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban)\s+(?:szereplő|említett)\s+[^?]+\??$/i, '?')
+        .replace(/\b(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban|a szöveg alapján)\b/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+
+    function isExamOptionCoherent(optionText, domain, questionText) {
+      const t = String(optionText || '').trim();
+      if (!t || t.length < 2) return false;
+      if (/^(?:[A-D]\.\s*)?question\s*\d+\s*answer$/i.test(t)) return false;
+      if (/\?\s*$/.test(t) || /mit adsz|melyiknél kell|emlekszem csak az opciok/i.test(t)) return false;
+      if (t.toLowerCase() === String(questionText || '').trim().toLowerCase()) return false;
+
+      if (domain === 'duration') {
+        return /(nap|hét|hónap|óra|év|végtelen|korlátlan)/i.test(t) || /^\d+/.test(t);
+      }
+      if (domain === 'quantity') {
+        return /(\d|%|mg|ml|°c|ttkg|kg)/i.test(t);
+      }
+      return true;
+    }
+
+    function validateAndRepairExamQuestions(questions, fallbackSource = 'Feltöltött dokumentum') {
+      const list = Array.isArray(questions) ? questions : [];
+      return list.map((rawQ, idx) => {
+        const cleanQuestion = stripMetaLanguage(rawQ.question || '') || 'Szakmai vizsgakérdés';
+        const correctText = stripMetaLanguage(
+          rawQ.correctAnswer ||
+          (Array.isArray(rawQ.options) ? rawQ.options.find(o => o.isCorrect)?.text : '') ||
+          ''
+        ) || 'Elsődleges célzott beavatkozás';
+
+        const domain = classifyExamIntent(cleanQuestion, correctText);
+        const pool = EXAM_DOMAIN_POOLS[domain] || EXAM_DOMAIN_POOLS.general;
+
+        const rawOpts = Array.isArray(rawQ.options)
+          ? rawQ.options.map(o => stripMetaLanguage(typeof o === 'string' ? o : (o.text || '')))
+          : [];
+
+        const distractors = [];
+        for (const cand of rawOpts) {
+          if (!cand || cand.toLowerCase() === correctText.toLowerCase()) continue;
+          if (!isExamOptionCoherent(cand, domain, cleanQuestion)) continue;
+          if (!distractors.some(d => d.toLowerCase() === cand.toLowerCase())) {
+            distractors.push(cand);
+          }
+          if (distractors.length === 3) break;
+        }
+
+        for (const fallbackCand of pool) {
+          if (distractors.length === 3) break;
+          if (fallbackCand.toLowerCase() === correctText.toLowerCase()) continue;
+          if (!isExamOptionCoherent(fallbackCand, domain, cleanQuestion)) continue;
+          if (!distractors.some(d => d.toLowerCase() === fallbackCand.toLowerCase())) {
+            distractors.push(fallbackCand);
+          }
+        }
+
+        const rot = idx % 4;
+        const combined = [correctText, ...distractors.slice(0, 3)];
+        const rotated = combined.map((_, k) => combined[(k + rot) % combined.length]);
+        const correctIndex = rotated.indexOf(correctText);
+
+        const cleanExplanation = stripMetaLanguage(rawQ.explanation || '') || `Helyes válasz: ${correctText}.`;
+
+        return {
+          id: rawQ.id || `exam-v11-${idx}`,
+          question: cleanQuestion,
+          domain,
+          options: rotated.map((text, i) => ({ text, isCorrect: i === correctIndex })),
+          correctAnswer: correctText,
+          explanation: cleanExplanation,
+          source: rawQ.source || fallbackSource
+        };
+      });
+    }
+
     function buildVetPrompt(docs, count, level) {
       const levelDesc = level === 'exam'
         ? 'Állatorvosi szigorlat / államvizsga szintű, klinikai esetekre, farmakokinetikára, kontraindikációkra, fajkülönbségekre (ló, szarvasmarha, sertés, kutya, macska) és differenciáldiagnózisra épülő'
@@ -1753,7 +1865,7 @@
       const corpusText = docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---\n${d.text}`).join('\n\n');
 
       return [
-        `Olvasd be és dolgozd fel a mellékelt feltöltött dokumentumokat. Ha a dokumentum már tartalmaz kérdéseket (pl. "Melyiknél kell mindenképpen AB?"), akkor PONTOSAN azt a kérdést használd kérdésként (ne írj elé "Melyik állítás felel meg..." bevezetőt), és adj hozzá 4 logikus választ, amelyek közül CSAK 1 helyes és 3 szakmailag hihető zavaró opció. Ha nincs kész kérdés, készíts pontosan ${count} darab, magyar nyelvű, ${levelDesc} feleletválasztós (4 opciós) próbateszt-kérdést.`,
+        `Olvasd be és dolgozd fel a mellékelt feltöltött dokumentumokat. Ha a dokumentum már tartalmaz kérdéseket (pl. "Melyiknél kell mindenképpen AB?"), akkor PONTOSAN azt a kérdést használd kérdésként (ne írj elé "Melyik állítás felel meg..." bevezetőt), és adj hozzá 4 logikus választ, amelyek közül CSAK 1 helyes és 3 szakmailag hihető zavaró opció. Minden kérdésnél kövesd a 4 lépéses vizsgáztatói gondolkodást: (1) állapítsd meg a válasz-tartományt (időtartam, hatóanyag, döntés, dózis, mechanizmus), (2) horgonyozd ki a helyes választ, (3) a 3 zavaró opció szigorúan ugyanabba a tartományba essen (kakukktojás/más kérdés kizárva), (4) természetes, metanyelv-mentes vizsgakérdést írj ('a jegyzetben szerepel' nélkül). Ha nincs kész kérdés, készíts pontosan ${count} darab, magyar nyelvű, ${levelDesc} feleletválasztós (4 opciós) próbateszt-kérdést.`,
         `Szabályok: ne találj ki a dokumentumokban nem szereplő tényeket; minden kérdésnek legyen 1 egyértelműen helyes válasza és 3 szakmailag plauzibilis zavaró opciója; adj rövid állatorvosi magyarázatot (explanation).`,
         `Válaszolj KIZÁRÓLAG érvényes JSON tömb formátumban: [{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]`,
         corpusText
@@ -1767,7 +1879,7 @@
       if (start === -1 || end === -1) throw new Error('Nem érkezett érvényes JSON kérdéslista.');
       const arr = JSON.parse(cleaned.slice(start, end + 1));
       if (!Array.isArray(arr) || !arr.length) throw new Error('Üres kérdéslista.');
-      return arr.map((item, idx) => {
+      const mapped = arr.map((item, idx) => {
         const opts = Array.isArray(item.options) ? item.options.slice(0, 4) : [];
         while (opts.length < 4) opts.push('A dokumentumban nem szereplő opció');
         const cIdx = Number.isInteger(item.correctIndex) && item.correctIndex >= 0 && item.correctIndex < opts.length ? item.correctIndex : 0;
@@ -1780,6 +1892,7 @@
           source: String(item.source || fallbackSource || 'Feltöltött dokumentum')
         };
       }).filter(q => q.question.length > 4);
+      return validateAndRepairExamQuestions(mapped, fallbackSource);
     }
 
     async function generateQuestionsWithAI(docs, count, level) {
@@ -1957,7 +2070,7 @@
           });
         }
       }
-      return { questions, engine: 'Helyi tartalék (kulcs nélkül)' };
+      return { questions: validateAndRepairExamQuestions(questions, fallbackSource), engine: 'Helyi tartalék (kulcs nélkül)' };
     }
 
     async function updatePtPoolInfo() {
