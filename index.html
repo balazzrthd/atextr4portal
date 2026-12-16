@@ -1635,7 +1635,7 @@
         try {
           const b64 = await blobToBase64(rec.blob);
           const mime = isPdf ? 'application/pdf' : (rec.mimeType || 'image/jpeg');
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`;
           const res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -2186,14 +2186,14 @@
 
         let res, data = {};
         if (isAqKey) {
-          res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+          res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': rawKey },
             body: reqBody
           });
           data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            const qUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
+            const qUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(rawKey)}`;
             const res2 = await fetch(qUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -2213,7 +2213,7 @@
             }
           }
         } else {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(rawKey)}`;
           res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -2226,7 +2226,7 @@
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const qs = parseAiQuestionsJson(text, fallbackSource, count);
         if (!qs.length) throw new Error('A Gemini nem adott vissza használható kérdést.');
-        return { questions: qs, engine: 'Gemini 2.5 Flash (Quizlet mód)' };
+        return { questions: qs, engine: 'Gemini 3.5 Flash-Lite (Quizlet mód)' };
       }
 
       if (selectedProvider === 'openai' || effectiveProvider === 'openai') {
