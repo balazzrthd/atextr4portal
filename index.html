@@ -733,7 +733,7 @@
 
           <div class="p-5 rounded-2xl bg-stone-50 border border-stone-200 space-y-4">
             <p id="ptQuestionSource" class="text-[11px] font-semibold text-slate-400"></p>
-            <h4 id="ptQuestionText" class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug"></h4>
+          <h4 id="ptQuestionText" class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug whitespace-pre-line"></h4>
             <div id="ptOptionsBox" class="space-y-2.5"></div>
           </div>
 
@@ -2181,78 +2181,217 @@ function extractCleanTextAndNumbers(rawText = '') {
       return false;
     }
 
-    function sanitizeQuizletQuestions(rawList, fallbackSource, targetCount) {
-      const list = Array.isArray(rawList) ? rawList : [];
-      const out = [];
+ function negateStatementForFalse(stmt = '') {
+      const clean = String(stmt || '').replace(/[.!?]+$/, '').trim();
+      if (!clean) return 'A megadott állítás nem felel meg a tananyagban rögzített összefüggésnek.';
+      if (/\bnem\b/i.test(clean)) {
+        return clean.replace(/\bnem\b/i, '');
+      }
+      if (/\bellenjavallt\b/i.test(clean)) {
+        return clean.replace(/\bellenjavallt\b/i, 'minden esetben javasolt');
+      }
+      if (/\btilos\b/i.test(clean)) {
+        return clean.replace(/\btilos\b/i, 'szabadon alkalmazható');
+      }
+      return `${clean} — azonban ez a megállapítás a forrásanyaggal ellentétes összefüggést állít.`;
+    }
 
-      for (let idx = 0; idx < list.length; idx++) {
-        const item = list[idx] || {};
-        let qText = String(item.question || '').replace(/\s+/g, ' ').trim();
-        qText = qText.replace(/^melyik állítás felel meg a\(z\)\s+[^\s]+\s+tananyagnak\?\s*/i, '').trim();
-        if (qText.length < 4) continue;
+    async function generateQuestionsWithAI(docs, count, level) {
+      const safeCount = normalizeQuestionCount(count);
+      const liveSelectVal = document.getElementById('aiProviderSelect')?.value;
+      const selectedProvider = liveSelectVal || getAiProvider();
+      const fallbackSource = docs.map(d => d.fileName).join(', ');
+      const proxyBase = getProxyBase();
+      const examLevel = level === 'colloquium' ? 'colloquium' : 'exam';
+      let fallbackReason = '';
 
-        let opts = Array.isArray(item.options)
-          ? item.options
-              .map(o => String(typeof o === 'string' ? o : (o?.text || '')).replace(/\s+/g, ' ').trim())
-              .filter(o => !isBadOptionText(o, qText))
-          : [];
+      if (selectedProvider !== 'local') {
+        const batchSize = 10;
+        const totalBatches = Math.ceil(safeCount / batchSize);
+        const collected = [];
+        let engineName = `Gemini Proxy (${selectedProvider})`;
 
-        let cIdx = Number.isInteger(item.correctIndex) ? item.correctIndex : -1;
-        const rawAllOpts = Array.isArray(item.options)
-          ? item.options.map(o => String(typeof o === 'string' ? o : (o?.text || '')).replace(/\s+/g, ' ').trim())
-          : [];
-        const rawCorrectCandidate = (cIdx >= 0 && rawAllOpts[cIdx])
-          ? rawAllOpts[cIdx]
-          : (Array.isArray(item.options) ? item.options.find(o => o && o.isCorrect)?.text : '') || String(item.correctAnswer || '');
+        for (let b = 0; b < totalBatches; b++) {
+          const remaining = safeCount - collected.length;
+          const askCount = Math.min(batchSize, remaining);
+          const rotatedDocs = docs.length > 1
+            ? docs.map((_, i) => docs[(i + b * 3) % docs.length])
+            : docs;
 
-        let correctText = String(rawCorrectCandidate || '').replace(/\s+/g, ' ').trim();
-        if (isBadOptionText(correctText, qText)) {
-          correctText = opts[0] || 'Igaz — a leírt összefüggés megfelel a szakmai anyagnak';
-        }
+          try {
+            const res = await fetch(`${proxyBase}/api/generate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                provider: selectedProvider,
+                level: examLevel,
+                style: 'veterinary_exam',
+                count: askCount,
+                docs: rotatedDocs.map(d => ({ fileName: d.fileName, text: d.text }))
+              })
+            });
 
-        const uniqueOpts = [];
-        const addUnique = (val) => {
-          const clean = String(val || '').replace(/\s+/g, ' ').trim();
-          if (!clean || isBadOptionText(clean, qText)) return;
-          if (!uniqueOpts.some(u => u.toLowerCase() === clean.toLowerCase())) {
-            uniqueOpts.push(clean);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              fallbackReason = data.error || `Proxy hiba (${res.status})`;
+              break;
+            }
+
+            engineName = data.engine || engineName;
+            const rawList = Array.isArray(data.questions) ? data.questions : [];
+            const sanitizedBatch = sanitizeQuizletQuestions(rawList, fallbackSource, askCount);
+
+            for (const q of sanitizedBatch) {
+              if (collected.length < safeCount) {
+                collected.push({ ...q, id: `qz-${collected.length}` });
+              }
+            }
+          } catch (err) {
+            fallbackReason = `Proxy nem érhető el (${err.message})`;
+            break;
           }
-        };
-
-        addUnique(correctText);
-        for (const o of opts) addUnique(o);
-
-        const domainPool = [
-          'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
-          'Szupportív folyadék-, elektrolit- és tüneti kezelés kiegészítő alkalmazása',
-          'Széles spektrumú empirikus szer alkalmazása rezisztencia-kontroll mellett',
-          'Antimikrobiális kezelés mellőzése, ha a kórkép nem bakteriális eredetű'
-        ];
-
-        let dp = 0;
-        while (uniqueOpts.length < 4 && dp < domainPool.length) {
-          addUnique(domainPool[dp++]);
         }
 
-        const finalFour = uniqueOpts.slice(0, 4);
-        const baseCorrectIdx = Math.max(0, finalFour.findIndex(o => o.toLowerCase() === correctText.toLowerCase()));
-        const shift = (out.length + baseCorrectIdx) % 4;
-        const rotated = finalFour.map((_, k) => finalFour[(k + shift) % 4]);
-        const newCorrectIdx = rotated.findIndex(o => o.toLowerCase() === finalFour[baseCorrectIdx].toLowerCase());
+        if (collected.length >= safeCount) {
+          return { questions: collected.slice(0, count), engine: engineName };
+        }
 
-        out.push({
-          id: `qz-${out.length}`,
-          question: qText,
-          options: rotated.map((text, i) => ({ text, isCorrect: i === newCorrectIdx })),
-          correctAnswer: rotated[newCorrectIdx],
-          explanation: String(item.explanation || `Helyes válasz: ${rotated[newCorrectIdx]}.`).trim(),
-          source: String(item.source || fallbackSource || 'Feltöltött dokumentum')
-        });
-
-        if (out.length >= targetCount) break;
+        if (!fallbackReason) {
+          fallbackReason = 'A proxy nem adott vissza elegendő kérdést.';
+        }
       }
 
-      return out;
+      if (fallbackReason && selectedProvider !== 'local') {
+        showToast(`Gemini proxy helyett helyi generátor futott: ${fallbackReason}`, 'info');
+      }
+
+      const { cards, allStatements, allDetails, allConcepts } = buildQuizletCardsFromDocs(docs, examLevel);
+      const vetClinicalDistractors = [
+        'Célzott, tenyésztési és rezisztenciavizsgálaton alapuló terápia indokolt',
+        'A szer alkalmazása fokozott klinikai monitorozást és szupportív ellátást igényel',
+        'Széles spektrumú empirikus kezelés mérlegelhető súlyos, akut tünetek esetén',
+        'Ellenjavallt vagy fokozott körültekintéssel alkalmazandó az adott fajban vagy állapotban'
+      ];
+      const vetConceptDistractors = [
+        'Széles spektrumú béta-laktám készítmény',
+        'Aminoglikozid típusú antibiotikum',
+        'Szupportív folyadék- és elektrolitterápia',
+        'Célzott antimikrobiális protokoll'
+      ];
+
+      const bothNeitherOptions = [
+        'Csak az 1. állítás helyes',
+        'Csak a 2. állítás helyes',
+        'Mindkét állítás helyes',
+        'Egyik állítás sem helyes'
+      ];
+
+      const rawQuestions = [];
+      for (let i = 0; i < safeCount; i++) {
+        const card = cards.length > 0 ? cards[i % cards.length] : null;
+        const doc = docs[i % docs.length];
+        const stmtA = allStatements[i % Math.max(1, allStatements.length)] || 'A vizsgált kórkép és terápia összefüggése a szakmai anyag szerint értékelendő.';
+        const stmtB = allStatements[(i + 1) % Math.max(1, allStatements.length)] || 'A klinikai elbírálás során figyelembe kell venni a kórokozó és a gazdaszervezet sajátosságait.';
+        const pattern = i % 4;
+
+        if (pattern === 1) {
+          const isTrueItem = (i % 8) === 1;
+          const statementText = isTrueItem ? stmtA : negateStatementForFalse(stmtA);
+          const qText = `Igaz vagy hamis az alábbi állítás?\n„${statementText}”`;
+          rawQuestions.push({
+            questionType: 'true_false',
+            question: qText,
+            options: ['Igaz', 'Hamis'],
+            correctIndex: isTrueItem ? 0 : 1,
+            explanation: isTrueItem
+              ? `Igaz állítás a(z) ${doc.fileName} dokumentum alapján: ${stmtA}.`
+              : `Hamis állítás. A forrásban (${doc.fileName}) szereplő tényleges megállapítás: ${stmtA}.`,
+            source: doc.fileName
+          });
+          continue;
+        }
+
+        if (pattern === 2) {
+          const subCase = i % 12;
+          let firstOk = true;
+          let secondOk = true;
+          let correctIdx = 2;
+
+          if (subCase === 2) {
+            firstOk = true;
+            secondOk = false;
+            correctIdx = 0;
+          } else if (subCase === 6) {
+            firstOk = false;
+            secondOk = true;
+            correctIdx = 1;
+          } else if (subCase === 10) {
+            firstOk = false;
+            secondOk = false;
+            correctIdx = 3;
+          }
+
+          const line1 = firstOk ? stmtA : negateStatementForFalse(stmtA);
+          const line2 = secondOk ? stmtB : negateStatementForFalse(stmtB);
+          const qText = `Értékelje az alábbi két állítást!\n1. ${line1}\n2. ${line2}`;
+
+          rawQuestions.push({
+            questionType: 'both_neither',
+            question: qText,
+            options: bothNeitherOptions,
+            correctIndex: correctIdx,
+            explanation: `1. állítás: ${firstOk ? 'helyes' : 'nem helyes'} (${stmtA}). 2. állítás: ${secondOk ? 'helyes' : 'nem helyes'} (${stmtB}).`,
+            source: doc.fileName
+          });
+          continue;
+        }
+
+        const baseQuestion = card?.question || 'Melyik megállapítás felel meg a szakmai irányelvnek és a tananyagnak?';
+        const cleanQ = baseQuestion.startsWith('Állatorvosi vizsgakérdés')
+          ? baseQuestion.replace(/^Állatorvosi vizsgakérdés\s*\([^)]+\):\s*/i, '')
+          : baseQuestion;
+
+        const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer)
+          ? card.answer
+          : (allStatements[i % Math.max(1, allStatements.length)] || vetClinicalDistractors[0]);
+
+        const isConceptQuestion = rightAns.split(/\s+/).length <= 4 && !/[.;:]/.test(rightAns);
+        const distractors = [];
+        const sourcePool = isConceptQuestion
+          ? [...allConcepts, ...vetConceptDistractors]
+          : [...allDetails, ...allStatements, ...vetClinicalDistractors];
+
+        for (let k = 0; k < sourcePool.length && distractors.length < 3; k++) {
+          const cand = sourcePool[(i + k + 1) % sourcePool.length];
+          if (
+            cand &&
+            !isBadOptionText(cand, cleanQ) &&
+            cand.toLowerCase() !== rightAns.toLowerCase() &&
+            !distractors.some(d => d.toLowerCase() === cand.toLowerCase())
+          ) {
+            distractors.push(cand);
+          }
+        }
+
+        const fallbackPool = isConceptQuestion ? vetConceptDistractors : vetClinicalDistractors;
+        for (const fp of fallbackPool) {
+          if (distractors.length >= 3) break;
+          if (fp.toLowerCase() !== rightAns.toLowerCase() && !distractors.some(d => d.toLowerCase() === fp.toLowerCase())) {
+            distractors.push(fp);
+          }
+        }
+
+        rawQuestions.push({
+          questionType: 'mcq',
+          question: cleanQ,
+          options: [rightAns, ...distractors.slice(0, 3)],
+          correctIndex: 0,
+          explanation: card?.explanation || `Szakmai magyarázat (${doc.fileName}): ${rightAns}.`,
+          source: card?.source || doc.fileName
+        });
+      }
+
+      return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, safeCount), engine: 'Helyi vizsgagenerátor' };
     }
 
     function splitClinicalStatements(text = '') {
