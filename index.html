@@ -750,21 +750,21 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
-            provider: parsed.provider || 'gemini',
+            provider: parsed.provider || 'auto',
             aiKey: parsed.aiKey || '',
             token: parsed.token || ''
           };
         }
       } catch {}
       return {
-        provider: sessionStorage.getItem('atextr4_ai_provider') || 'gemini',
+        provider: sessionStorage.getItem('atextr4_ai_provider') || 'auto',
         aiKey: sessionStorage.getItem('atextr4_ai_key') || '',
         token: sessionStorage.getItem('atextr4_token') || ''
       };
     }
 
     function writeSharedAiConfig({ provider, aiKey, token }) {
-      const cleanProvider = provider || 'gemini';
+      const cleanProvider = provider || 'auto';
       const cleanKey = (aiKey || '').trim();
       const cleanToken = (token || '').trim();
       try {
@@ -790,7 +790,7 @@
       return readSharedAiConfig().aiKey || sessionStorage.getItem('atextr4_ai_key') || '';
     }
     function getAiProvider() {
-      return readSharedAiConfig().provider || sessionStorage.getItem('atextr4_ai_provider') || 'gemini';
+      return readSharedAiConfig().provider || sessionStorage.getItem('atextr4_ai_provider') || 'auto';
     }
 
     function applyRoleVisibilityRules() {
@@ -806,7 +806,7 @@
 
       if (ptBadge) {
         if (state.isAdmin) {
-          ptBadge.textContent = `AI: ${prov}${hasKey ? ' (kulcs aktív)' : ''}`;
+          ptBadge.textContent = `AI: ${prov}${hasKey ? ' (kulcs aktív)' : ' (szerver proxy)'}`;
           ptBadge.classList.remove('hidden');
         } else {
           ptBadge.textContent = '';
@@ -816,7 +816,7 @@
 
       if (ptSub) {
         if (state.isAdmin) {
-          ptSub.textContent = 'Gemini (AIza... / AQ...) / ChatGPT által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
+          ptSub.textContent = 'Szerveroldali proxy / Gemini / ChatGPT által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
         } else {
           ptSub.textContent = 'Szakorvosi / szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
         }
@@ -2117,6 +2117,24 @@
       return { cards, allStatements };
     }
 
+    async function callBackendProxyGenerate({ prompt, provider, level }) {
+      const headers = { 'Content-Type': 'application/json' };
+      const token = getToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_BASE}/api/practice-test/generate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ prompt, provider, level })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Backend proxy hiba (${res.status})`);
+      }
+      return data;
+    }
+
     async function generateQuestionsWithAI(docs, count, level) {
       const selectedProvider = getAiProvider();
       const rawKey = getAiKey().trim();
@@ -2127,6 +2145,20 @@
       const prompt = buildVetPrompt(docs, count, level);
       const fallbackSource = docs.map(d => d.fileName).join(', ');
 
+      // 1. Elsődleges: szerveroldali proxy végpont (kulcs a szerveren marad)
+      if (effectiveProvider !== 'local') {
+        try {
+          const proxyProvider = effectiveProvider === 'auto' ? 'gemini' : effectiveProvider;
+          const proxyData = await callBackendProxyGenerate({ prompt, provider: proxyProvider, level });
+          const rawProxyText = proxyData.rawText || (proxyData.questions ? JSON.stringify({ questions: proxyData.questions }) : '');
+          const qs = parseAiQuestionsJson(rawProxyText, fallbackSource, count);
+          if (qs.length > 0) {
+            return { questions: qs, engine: proxyData.engine || `Szerver proxy (${proxyProvider})` };
+          }
+        } catch {}
+      }
+
+      // 2. Tartalék: közvetlen kliensoldali kulcs (ha be van állítva)
       if (effectiveProvider === 'gemini' && rawKey && (rawKey.startsWith('AIza') || rawKey.startsWith('AQ.'))) {
         const isAqKey = rawKey.startsWith('AQ.');
         const reqBody = JSON.stringify({
@@ -2135,14 +2167,14 @@
         });
         let res, data = {};
         if (isAqKey) {
-          res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+          res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': rawKey },
             body: reqBody
           });
           data = await res.json().catch(() => ({}));
         } else {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(rawKey)}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
           res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -2153,7 +2185,7 @@
         if (res.ok) {
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
           const qs = parseAiQuestionsJson(text, fallbackSource, count);
-          if (qs.length > 0) return { questions: qs, engine: 'Gemini 3.5 Flash-Lite' };
+          if (qs.length > 0) return { questions: qs, engine: 'Gemini 2.5 Flash' };
         }
       }
 
@@ -2180,6 +2212,7 @@
         }
       }
 
+      // 3. Helyi intelligens generátor (kulcs nélkül is működik)
       const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
       const vetDistractors = [
         'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
