@@ -584,7 +584,7 @@
       <div class="px-6 py-4 bg-rose-950 text-white flex items-center justify-between gap-3">
         <div>
           <h3 class="text-base sm:text-lg font-extrabold text-amber-300">📝 Állatorvosi vizsgaszintű próbateszt</h3>
-          <p id="ptSubtitle" class="text-xs text-rose-200/80">ChatGPT / Gemini AI kérdésgenerálás a feltöltött dokumentumokból</p>
+          <p id="ptSubtitle" class="text-xs text-rose-200/80">ChatGPT (OpenAI) által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból</p>
         </div>
         <div class="flex items-center gap-3">
           <span id="ptModeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[11px] font-bold">AI: Auto</span>
@@ -1882,20 +1882,21 @@
 
     function buildVetPrompt(docs, count, level) {
       const levelDesc = level === 'exam'
-        ? 'Állatorvosi szigorlat / államvizsga szintű (klinikai esetértékelés, antimikrobiális stewardship, faj- és életkor-specifikus különbségek, élelmezés-egészségügyi élelmezés-egészségügyi várakozási idő és hatásmechanizmus)'
-        : 'Állatorvosi kollokviumi / beugró szintű (pontos fogalmi összefüggések, hatóanyag-csoportok, klinikai indikációk és ellenjavallatok)';
+        ? 'Állatorvosi szigorlat és államvizsga szintű (összetett klinikai esetek, differenciáldiagnosztika, racionális antimikrobiális terápia / stewardship, rezisztencia-kockázat, élelmezés-egészségügyi várakozási idő, hatásmechanizmus és faj-/életkorspecifikus ellenjavallatok)'
+        : 'Állatorvosi kollokviumi szintű (pontos patomechanikai összefüggések, hatóanyag-csoportok, klinikai indikációk és kontraindikációk)';
 
       const corpusText = docs
         .map((d, i) => `=== FORRÁS ${i + 1}: ${d.fileName} ===\n${d.text}`)
         .join('\n\n');
 
       return [
-        `Feladat: Készíts pontosan ${count} darab, magyar nyelvű, ${levelDesc} állatorvosi feleletválasztós vizsgakérdést a mellékelt dokumentumok alapján.`,
-        `Szakmai és minőségi követelmények:
-1. A kérdések legyenek konkrétak, gondolkodtatóak és szakmailag precízek (klinikai döntéshelyzet, ok-okozati összefüggés, faj-/kórokozó-specifikus kezelés, mellékhatás/ellenjavallat vagy Igaz/Hamis állítás-ellenőrzés).
-2. Soha ne legyen nyers jegyzet-töredék, "mind2" / "egyik sem" / félbehagyott sor vagy másik kérdés szövege a válaszopciók között!
-3. Mind a 4 válaszlehetőség ("options") legyen rövid, egyértelmű, szakmailag hiteles állatorvosi állítás vagy hatóanyag/megoldás, pontosan 1 helyes válasszal ("correctIndex": 0..3).
-4. Az "explanation" mezőben röviden indokold meg, miért a megjelölt válasz a helyes, és miért tévesek a főbb alternatívák, hivatkozva a forrásra.`,
+        `Feladat: Állíts össze pontosan ${count} darab, magas színvonalú, magyar nyelvű, ${levelDesc} állatorvosi feleletválasztós vizsgakérdést a mellékelt tananyagok és kérdésbankok szakmai tartalmára építve.`,
+        `Szigorú vizsgáztatói követelmények:
+1. TILOS a felületes, mechanikus "Igaz-e, hogy..." vagy "Melyik jellemző tartozik ehhez: ..." típusú sablonkérdések gyártása, és TILOS a nyers jegyzetsorok szó szerinti bemásolása kérdésnek vagy válasznak.
+2. Minden kérdés legyen valódi egyetemi vizsgakérdés: klinikai szituáció, kórokozó–terápia választás, fajkülönbség (pl. kutya, macska, szarvasmarha, sertés, baromfi, ló), mellékhatás/toxicitás, várakozási idő vagy rezisztencia-szempont elemzése.
+3. Ha a forrásban rövid vagy félkész jegyzetsorok szerepelnek (pl. "Glasserella parasuisra mit adsz?", "Melyiknél kell mindenképpen AB?", "I/H..."), alakítsd át őket világos, egyértelmű, teljes mondatos vizsgakérdéssé és precíz válaszokká.
+4. Mind a 4 opció ("options") legyen szakmailag hihető, azonos stílusú és terjedelmű, egymástól egyértelműen elkülönülő állítás vagy hatóanyag/megoldás, pontosan 1 helyes válasszal ("correctIndex": 0..3).
+5. Az "explanation" mezőben adj pontos állatorvosi szakmai magyarázatot: miért helyes a kiválasztott opció, és miért hibásak a többiek, megjelölve a forrás dokumentumot.`,
         `Válaszolj KIZÁRÓLAG érvényes JSON objektummal ebben a formátumban:
 {"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]}`,
         corpusText
@@ -2112,9 +2113,9 @@
     async function generateQuestionsWithAI(docs, count, level) {
       const selectedProvider = getAiProvider();
       const rawKey = getAiKey().trim();
-      const effectiveProvider = selectedProvider === 'auto'
-        ? (rawKey.startsWith('AIza') ? 'gemini' : (rawKey.startsWith('sk-') ? 'openai' : 'auto'))
-        : selectedProvider;
+      const effectiveProvider = rawKey.startsWith('sk-') && (selectedProvider === 'openai' || selectedProvider === 'auto')
+        ? 'openai'
+        : (rawKey.startsWith('AIza') && (selectedProvider === 'gemini' || selectedProvider === 'auto') ? 'gemini' : selectedProvider);
 
       const prompt = buildVetPrompt(docs, count, level);
       const fallbackSource = docs.map(d => d.fileName).join(', ');
@@ -2154,9 +2155,9 @@
         return { questions: qs, engine: 'Gemini 2.5 Flash (Quizlet mód)' };
       }
 
-      if (effectiveProvider === 'openai') {
+      if (selectedProvider === 'openai' || effectiveProvider === 'openai') {
         if (!rawKey || !rawKey.startsWith('sk-')) {
-          throw new Error('Érvényes OpenAI / ChatGPT API kulcs (sk-...) szükséges a ChatGPT-hez. Írd be a felső sávban és kattints az "AI kulcs mentése" gombra.');
+          throw new Error('A ChatGPT használatához érvényes OpenAI API kulcs (sk-...) szükséges. Írd be a felső sávban és kattints az "AI kulcs mentése" gombra.');
         }
         const modelToUse = level === 'exam' ? 'gpt-4o' : 'gpt-4o-mini';
         const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -2183,76 +2184,70 @@
         return { questions: qs, engine: `ChatGPT (${modelToUse})` };
       }
 
-      // Helyi Quizlet-generátor (kulcs nélkül): konkrét kérdések + 4 válasz vagy Igaz/Hamis kérdések
+      // Helyi vizsgagenerátor (kulcs nélkül): rendezett klinikai / szakmai feleletválasztós kérdések
       const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
       const vetDistractors = [
-        'Amoxicillin-klavulánsav (szisztémás / célzott terápia)',
-        'Doxiciklin (első vonalbeli választás a kórokozóra)',
-        'Kizárólag tüneti és folyadékpótló kezelés',
-        'Antimikrobiális szer csak tenyésztés után indokolt'
+        'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
+        'Szupportív folyadék-, elektrolit- és tüneti kezelés kiegészítő alkalmazása',
+        'Széles spektrumú empirikus szer alkalmazása rezisztencia-kontroll mellett',
+        'Antimikrobiális kezelés mellőzése, ha a kórkép nem bakteriális eredetű'
       ];
 
       const rawQuestions = [];
-      if (cards.length > 0) {
-        for (let i = 0; i < count; i++) {
-          const card = cards[i % cards.length];
-          if (card.type === 'truefalse') {
-            rawQuestions.push({
-              question: card.question,
-              options: card.options,
-              correctIndex: 0,
-              explanation: card.explanation,
-              source: card.source
-            });
-          } else {
-            const distractors = [];
-            if (Array.isArray(card.options) && card.options.length > 1) {
-              for (let k = 1; k < card.options.length && distractors.length < 3; k++) {
-                distractors.push(card.options[k]);
-              }
+      for (let i = 0; i < count; i++) {
+        const card = cards.length > 0 ? cards[i % cards.length] : null;
+        const doc = docs[i % docs.length];
+        if (card) {
+          const cleanQ = card.question
+            .replace(/^Igaz-e a következő állítás\?\s*"?/i, 'Melyik megállapítás igazolható a tananyag alapján a következő eset kapcsán: ')
+            .replace(/^Igaz-e, hogy "([^"]+)" esetében a következő érvényes:\s*/i, (_, term) => `${term} esetén melyik állítás helytálló: `)
+            .replace(/^Melyik jellemző tartozik ehhez:\s*([^?]+)\?$/i, (_, term) => `Állatorvosi vizsgakérdés — ${term} kapcsán melyik állítás a legpontosabb?`)
+            .replace(/"$/,'')
+            .trim();
+
+          const distractors = [];
+          if (Array.isArray(card.options) && card.options.length > 1) {
+            for (let k = 1; k < card.options.length && distractors.length < 3; k++) {
+              if (!isBadOptionText(card.options[k], cleanQ)) distractors.push(card.options[k]);
             }
-            for (const st of allStatements) {
-              if (distractors.length >= 3) break;
-              if (st.toLowerCase() !== card.answer.toLowerCase() && !distractors.includes(st)) {
-                distractors.push(st);
-              }
-            }
-            for (const vd of vetDistractors) {
-              if (distractors.length >= 3) break;
-              if (vd.toLowerCase() !== card.answer.toLowerCase() && !distractors.includes(vd)) {
-                distractors.push(vd);
-              }
-            }
-            const rightAns = card.answer || vetDistractors[0];
-            rawQuestions.push({
-              question: card.question,
-              options: [rightAns, ...distractors.slice(0, 3)],
-              correctIndex: 0,
-              explanation: card.explanation,
-              source: card.source
-            });
           }
-        }
-      } else {
-        for (let i = 0; i < count; i++) {
-          const doc = docs[i % docs.length];
+          for (const st of allStatements) {
+            if (distractors.length >= 3) break;
+            if (!isBadOptionText(st, cleanQ) && st.toLowerCase() !== (card.answer || '').toLowerCase() && !distractors.includes(st)) {
+              distractors.push(st);
+            }
+          }
+          for (const vd of vetDistractors) {
+            if (distractors.length >= 3) break;
+            if (!distractors.includes(vd)) distractors.push(vd);
+          }
+
+          const rightAns = !isBadOptionText(card.answer, cleanQ) && card.answer ? card.answer : vetDistractors[0];
           rawQuestions.push({
-            question: `Igaz-e, hogy a(z) ${doc.fileName} dokumentum állatorvosi szakmai tananyagot tartalmaz?`,
+            question: cleanQ,
+            options: [rightAns, ...distractors.slice(0, 3)],
+            correctIndex: 0,
+            explanation: card.explanation,
+            source: card.source
+          });
+        } else {
+          rawQuestions.push({
+            question: `Melyik szempont érvényesül a(z) ${doc.fileName} tananyagban tárgyalt állatorvosi kórképek kezelésénél?`,
             options: [
-              'Igaz',
-              'Hamis',
-              'Csak általános bevezető',
-              'Nem meghatározható'
+              vetDistractors[0],
+              vetDistractors[1],
+              vetDistractors[2],
+              vetDistractors[3]
             ],
             correctIndex: 0,
-            explanation: `Forrás: ${doc.fileName}`,
+            explanation: `Forrás: ${doc.fileName}. A racionális állatorvosi ellátás alapja a kórokozó, az állatfaj és a klinikai állapot együttes mérlegelése.`,
             source: doc.fileName
           });
         }
       }
 
       const qs = sanitizeQuizletQuestions(rawQuestions, fallbackSource, count);
-      return { questions: qs, engine: 'Helyi Quizlet-generátor (kulcs nélkül)' };
+      return { questions: qs, engine: 'Helyi vizsgagenerátor (kulcs nélkül)' };
     }
 
     async function updatePtPoolInfo() {
