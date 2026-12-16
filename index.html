@@ -2346,110 +2346,140 @@
       return Array.isArray(parsed?.questions) ? parsed.questions : [];
     }
 
-    async function generateQuestionsWithAI(docs, count, level) {
-      const liveSelectVal = document.getElementById('aiProviderSelect')?.value;
-      const selectedProvider = liveSelectVal || getAiProvider();
-      const fallbackSource = docs.map(d => d.fileName).join(', ');
-      const proxyBase = getProxyBase();
-      let fallbackReason = '';
+  async function generateQuestionsWithAI(docs, count, level) {
+  const liveSelectVal = document.getElementById('aiProviderSelect')?.value;
+  const selectedProvider = liveSelectVal || getAiProvider();
+  const fallbackSource = docs.map(d => d.fileName).join(', ');
+  const proxyBase = getProxyBase();
+  const examLevel = level === 'colloquium' ? 'colloquium' : 'exam';
+  let fallbackReason = '';
 
-      if (selectedProvider !== 'local') {
-        try {
-          const res = await fetch(`${proxyBase}/api/generate`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              provider: selectedProvider,
-              level,
-              count,
-              docs: docs.map(d => ({ fileName: d.fileName, text: d.text }))
-            })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok) {
-            const rawList = Array.isArray(data.questions) ? data.questions : [];
-            const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
-            if (qs.length > 0) {
-              return { questions: qs, engine: data.engine || `Gemini Proxy (${selectedProvider})` };
-            }
-            fallbackReason = 'A proxy nem adott vissza kérdéseket.';
-          } else {
-            fallbackReason = data.error || `Proxy hiba (${res.status})`;
-          }
-        } catch (err) {
-          fallbackReason = `Backend proxy nem érhető el (${err.message})`;
-        }
+  if (selectedProvider !== 'local') {
+    const batchSize = 10;
+    const totalBatches = Math.ceil(count / batchSize);
+    const collected = [];
+    let engineName = `Gemini Proxy (${selectedProvider})`;
 
-        if (fallbackReason) {
-          showToast(`Gemini proxy helyett helyi generátor futott: ${fallbackReason}`, 'info');
-        }
-      }
+    for (let b = 0; b < totalBatches; b++) {
+      const remaining = count - collected.length;
+      const askCount = Math.min(batchSize, remaining);
+      const rotatedDocs = docs.length > 1
+        ? docs.map((_, i) => docs[(i + b * 3) % docs.length])
+        : docs;
 
-      const { cards, allStatements, allDetails, allConcepts } = buildQuizletCardsFromDocs(docs, level);
-      const vetClinicalDistractors = [
-        'Kizárólag célzott, tenyésztési és rezisztenciavizsgálaton alapuló terápia indokolt',
-        'A szer alkalmazása fokozott klinikai monitorozást és szupportív ellátást igényel',
-        'Széles spektrumú empirikus kezelés mérlegelhető súlyos, akut tünetek esetén',
-        'Ellenjavallt vagy fokozott körültekintéssel alkalmazandó az adott fajban vagy állapotban'
-      ];
-      const vetConceptDistractors = [
-        'Széles spektrumú béta-laktám készítmény',
-        'Aminoglikozid típusú antibiotikum',
-        'Szupportív folyadék- és elektrolitterápia',
-        'Célzott antimikrobiális protokoll'
-      ];
-
-      const rawQuestions = [];
-      for (let i = 0; i < count; i++) {
-        const card = cards.length > 0 ? cards[i % cards.length] : null;
-        const doc = docs[i % docs.length];
-        const cleanQ = card
-          ? card.question
-          : (level === 'exam'
-              ? `Melyik klinikai és farmakológiai szempont érvényesül a(z) ${doc.fileName} anyagában?`
-              : `Melyik állítás helyes a(z) ${doc.fileName} dokumentum alapján?`);
-
-        const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer)
-          ? card.answer
-          : (allStatements[i % Math.max(1, allStatements.length)] || vetClinicalDistractors[0]);
-
-        const isConceptQuestion = rightAns.split(/\s+/).length <= 4 && !/[.;:]/.test(rightAns);
-        const distractors = [];
-        const sourcePool = isConceptQuestion
-          ? [...allConcepts, ...vetConceptDistractors]
-          : [...allDetails, ...allStatements, ...vetClinicalDistractors];
-
-        for (let k = 0; k < sourcePool.length && distractors.length < 3; k++) {
-          const cand = sourcePool[(i + k + 1) % sourcePool.length];
-          if (
-            cand &&
-            !isBadOptionText(cand, cleanQ) &&
-            cand.toLowerCase() !== rightAns.toLowerCase() &&
-            !distractors.some(d => d.toLowerCase() === cand.toLowerCase())
-          ) {
-            distractors.push(cand);
-          }
-        }
-
-        const fallbackPool = isConceptQuestion ? vetConceptDistractors : vetClinicalDistractors;
-        for (const fp of fallbackPool) {
-          if (distractors.length >= 3) break;
-          if (fp.toLowerCase() !== rightAns.toLowerCase() && !distractors.some(d => d.toLowerCase() === fp.toLowerCase())) {
-            distractors.push(fp);
-          }
-        }
-
-        rawQuestions.push({
-          question: cleanQ,
-          options: [rightAns, ...distractors.slice(0, 3)],
-          correctIndex: 0,
-          explanation: card?.explanation || `Forrás (${doc.fileName}): ${rightAns}.`,
-          source: card?.source || doc.fileName
+      try {
+        const res = await fetch(`${proxyBase}/api/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: selectedProvider,
+            level: examLevel,
+            style: 'veterinary_exam',
+            count: askCount,
+            docs: rotatedDocs.map(d => ({ fileName: d.fileName, text: d.text }))
+          })
         });
-      }
 
-      return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Helyi vizsgagenerátor' };
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          fallbackReason = data.error || `Proxy hiba (${res.status})`;
+          break;
+        }
+
+        engineName = data.engine || engineName;
+        const rawList = Array.isArray(data.questions) ? data.questions : [];
+        const sanitizedBatch = sanitizeQuizletQuestions(rawList, fallbackSource, askCount);
+
+        for (const q of sanitizedBatch) {
+          if (collected.length < count) {
+            collected.push({ ...q, id: `qz-${collected.length}` });
+          }
+        }
+      } catch (err) {
+        fallbackReason = `Proxy nem érhető el (${err.message})`;
+        break;
+      }
     }
+
+    if (collected.length >= count) {
+      return { questions: collected.slice(0, count), engine: engineName };
+    }
+
+    if (!fallbackReason) {
+      fallbackReason = 'A proxy nem adott vissza elegendő kérdést.';
+    }
+  }
+
+  if (fallbackReason && selectedProvider !== 'local') {
+    showToast(`Gemini proxy helyett helyi generátor futott: ${fallbackReason}`, 'info');
+  }
+
+  const { cards, allStatements, allDetails, allConcepts } = buildQuizletCardsFromDocs(docs, examLevel);
+  const vetClinicalDistractors = [
+    'Célzott, tenyésztési és rezisztenciavizsgálaton alapuló terápia indokolt',
+    'A szer alkalmazása fokozott klinikai monitorozást és szupportív ellátást igényel',
+    'Széles spektrumú empirikus kezelés mérlegelhető súlyos, akut tünetek esetén',
+    'Ellenjavallt vagy fokozott körültekintéssel alkalmazandó az adott fajban vagy állapotban'
+  ];
+  const vetConceptDistractors = [
+    'Széles spektrumú béta-laktám készítmény',
+    'Aminoglikozid típusú antibiotikum',
+    'Szupportív folyadék- és elektrolitterápia',
+    'Célzott antimikrobiális protokoll'
+  ];
+
+  const rawQuestions = [];
+  for (let i = 0; i < count; i++) {
+    const card = cards.length > 0 ? cards[i % cards.length] : null;
+    const doc = docs[i % docs.length];
+    const baseQuestion = card?.question || '';
+    const cleanQ = examLevel === 'exam'
+      ? (baseQuestion.startsWith('Állatorvosi vizsgakérdés')
+          ? baseQuestion
+          : `Állatorvosi vizsgakérdés (${doc.fileName}): ${baseQuestion || `Melyik klinikai, patológiai vagy terápiás összefüggés helyes az anyag alapján?`}`)
+      : (baseQuestion || `Melyik állítás helyes a(z) ${doc.fileName} dokumentum alapján?`);
+
+    const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer)
+      ? card.answer
+      : (allStatements[i % Math.max(1, allStatements.length)] || vetClinicalDistractors[0]);
+
+    const isConceptQuestion = rightAns.split(/\s+/).length <= 4 && !/[.;:]/.test(rightAns);
+    const distractors = [];
+    const sourcePool = isConceptQuestion
+      ? [...allConcepts, ...vetConceptDistractors]
+      : [...allDetails, ...allStatements, ...vetClinicalDistractors];
+
+    for (let k = 0; k < sourcePool.length && distractors.length < 3; k++) {
+      const cand = sourcePool[(i + k + 1) % sourcePool.length];
+      if (
+        cand &&
+        !isBadOptionText(cand, cleanQ) &&
+        cand.toLowerCase() !== rightAns.toLowerCase() &&
+        !distractors.some(d => d.toLowerCase() === cand.toLowerCase())
+      ) {
+        distractors.push(cand);
+      }
+    }
+
+    const fallbackPool = isConceptQuestion ? vetConceptDistractors : vetClinicalDistractors;
+    for (const fp of fallbackPool) {
+      if (distractors.length >= 3) break;
+      if (fp.toLowerCase() !== rightAns.toLowerCase() && !distractors.some(d => d.toLowerCase() === fp.toLowerCase())) {
+        distractors.push(fp);
+      }
+    }
+
+    rawQuestions.push({
+      question: cleanQ,
+      options: [rightAns, ...distractors.slice(0, 3)],
+      correctIndex: 0,
+      explanation: card?.explanation || `Állatorvosi vizsgamagyarázat (${doc.fileName}): ${rightAns}.`,
+      source: card?.source || doc.fileName
+    });
+  }
+
+  return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Helyi vizsgagenerátor' };
+}
 
     async function updatePtPoolInfo() {
       const scope = document.getElementById('ptScopeSelect').value;
