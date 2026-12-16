@@ -686,24 +686,24 @@
             <div>
               <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Kérdések száma</label>
               <div class="flex flex-wrap gap-1.5 mb-2">
-                <button type="button" data-pt-q="5" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">5</button>
                 <button type="button" data-pt-q="10" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">10</button>
-                <button type="button" data-pt-q="15" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">15</button>
                 <button type="button" data-pt-q="20" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">20</button>
+                <button type="button" data-pt-q="30" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">30</button>
+                <button type="button" data-pt-q="50" class="pt-q-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">50</button>
               </div>
-              <input id="ptCountInput" type="number" min="1" max="50" value="10" required
+              <input id="ptCountInput" type="number" min="10" max="50" value="20" required
                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Időkeret (perc)</label>
               <div class="flex flex-wrap gap-1.5 mb-2">
-                <button type="button" data-pt-t="5" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">5p</button>
-                <button type="button" data-pt-t="15" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">15p</button>
-                <button type="button" data-pt-t="30" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">30p</button>
-                <button type="button" data-pt-t="0" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">Végtelen</button>
-              </div>
-              <input id="ptMinutesInput" type="number" min="0" max="240" value="15" required
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+                <button type="button" data-pt-t="10" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">10p</button>
+              <button type="button" data-pt-t="20" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">20p</button>
+              <button type="button" data-pt-t="45" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">45p</button>
+              <button type="button" data-pt-t="60" class="pt-t-preset px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-rose-950 hover:text-amber-300 text-xs font-bold cursor-pointer">60p</button>
+            </div>
+            <input id="ptMinutesInput" type="number" min="10" max="60" value="30" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
             </div>
           </div>
 
@@ -2345,8 +2345,36 @@
       if (Array.isArray(parsed)) return parsed;
       return Array.isArray(parsed?.questions) ? parsed.questions : [];
     }
+const EXAM_LIMITS = {
+      minQuestions: 10,
+      maxQuestions: 50,
+      minMinutes: 10,
+      maxMinutes: 60,
+      defaultMinutes: 30,
+    };
 
+    function normalizeQuestionCount(rawCount, fallback = 20) {
+      const num = Number(rawCount);
+      const target = Number.isFinite(num) && num > 0 ? num : fallback;
+      return Math.max(EXAM_LIMITS.minQuestions, Math.min(EXAM_LIMITS.maxQuestions, Math.round(target)));
+    }
+
+    function normalizeDurationMinutes(rawMinutes, fallback = EXAM_LIMITS.defaultMinutes) {
+      const num = Number(rawMinutes);
+      const target = Number.isFinite(num) && num > 0 ? num : fallback;
+      return Math.max(EXAM_LIMITS.minMinutes, Math.min(EXAM_LIMITS.maxMinutes, Math.round(target)));
+    }
+
+    function computeExamMinutes(questionCount, rawMinutesInput) {
+      if (rawMinutesInput !== null && rawMinutesInput !== undefined && String(rawMinutesInput).trim() !== '') {
+        return normalizeDurationMinutes(rawMinutesInput);
+      }
+      const safeCount = normalizeQuestionCount(questionCount);
+      const scaled = Math.round((safeCount / EXAM_LIMITS.maxQuestions) * EXAM_LIMITS.maxMinutes);
+      return normalizeDurationMinutes(scaled);
+    }
   async function generateQuestionsWithAI(docs, count, level) {
+    const safeCount = normalizeQuestionCount(count);
   const liveSelectVal = document.getElementById('aiProviderSelect')?.value;
   const selectedProvider = liveSelectVal || getAiProvider();
   const fallbackSource = docs.map(d => d.fileName).join(', ');
@@ -2356,12 +2384,12 @@
 
   if (selectedProvider !== 'local') {
     const batchSize = 10;
-    const totalBatches = Math.ceil(count / batchSize);
+    const totalBatches = Math.ceil(safeCount / batchSize);
     const collected = [];
     let engineName = `Gemini Proxy (${selectedProvider})`;
 
     for (let b = 0; b < totalBatches; b++) {
-      const remaining = count - collected.length;
+      const remaining = safeCount - collected.length;
       const askCount = Math.min(batchSize, remaining);
       const rotatedDocs = docs.length > 1
         ? docs.map((_, i) => docs[(i + b * 3) % docs.length])
@@ -2391,7 +2419,7 @@
         const sanitizedBatch = sanitizeQuizletQuestions(rawList, fallbackSource, askCount);
 
         for (const q of sanitizedBatch) {
-          if (collected.length < count) {
+          if (collected.length < safeCount) {
             collected.push({ ...q, id: `qz-${collected.length}` });
           }
         }
@@ -2401,7 +2429,7 @@
       }
     }
 
-    if (collected.length >= count) {
+    if (collected.length >= safeCount) {
       return { questions: collected.slice(0, count), engine: engineName };
     }
 
@@ -2429,7 +2457,7 @@
   ];
 
   const rawQuestions = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < safeCount; i++) {
     const card = cards.length > 0 ? cards[i % cards.length] : null;
     const doc = docs[i % docs.length];
     const baseQuestion = card?.question || '';
@@ -2478,7 +2506,7 @@
     });
   }
 
-  return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Helyi vizsgagenerátor' };
+  return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, safeCount), engine: 'Helyi vizsgagenerátor' };
 }
 
     async function updatePtPoolInfo() {
@@ -2955,7 +2983,10 @@
         const scope = document.getElementById('ptScopeSelect').value;
         const source = document.getElementById('ptSourceSelect').value;
         const level = document.getElementById('ptLevelSelect').value;
-        const count = Math.max(1, Math.min(50, Number(document.getElementById('ptCountInput').value) || 10));
+        const count = normalizeQuestionCount(document.getElementById('ptCountInput').value);
+        const minutes = computeExamMinutes(count, document.getElementById('ptMinutesInput').value);
+        document.getElementById('ptCountInput').value = String(count);
+        document.getElementById('ptMinutesInput').value = String(minutes);
         const startBtn = document.getElementById('ptStartBtn');
 
         const { docs } = await collectPracticeTestCorpus(scope, source);
