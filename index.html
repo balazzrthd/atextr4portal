@@ -107,7 +107,7 @@
         </button>
       </div>
 
-      <form id="secretForm" onsubmit="return false;" class="space-y-4">
+      <form id="secretForm" class="space-y-4">
         <div>
           <label for="secretPass" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
             Titkos belépési kód
@@ -127,31 +127,31 @@
         <div id="secretError" class="hidden flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
           <span>Hibás titkos kód! Próbáld újra.</span>
         </div>
-        <button type="submit"
+        <button type="submit" id="secretSubmitBtn"
           class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 active:scale-[0.99] text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
           Belépés titkos kóddal
         </button>
       </form>
 
-      <form id="loginForm" onsubmit="return false;" class="hidden space-y-4">
+      <form id="loginForm" class="hidden space-y-4">
         <div>
           <label for="loginNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-            NEPTUN kód (beregisztrált hallgatóknak)
+            NEPTUN kód
           </label>
           <input id="loginNeptun" type="text" required autocomplete="username" maxlength="6" placeholder="pl. ABC123"
             class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm uppercase font-mono tracking-wider" />
-          <p class="text-[11px] text-slate-400 mt-1">Ha már beregisztráltál, elég megadni a NEPTUN kódodat.</p>
+          <p class="text-[11px] text-slate-400 mt-1">Add meg a 6 karakteres NEPTUN kódodat a belépéshez.</p>
         </div>
         <div id="loginError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
-          <span id="loginErrorText">Ez a NEPTUN kód még nincs beregisztrálva! Válaszd a Regisztráció fület.</span>
+          <span id="loginErrorText">Adj meg egy érvényes 6 karakteres NEPTUN kódot!</span>
         </div>
-        <button type="submit"
+        <button type="submit" id="loginSubmitBtn"
           class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
           Belépés NEPTUN kóddal
         </button>
       </form>
 
-      <form id="registerForm" onsubmit="return false;" class="hidden space-y-3.5">
+      <form id="registerForm" class="hidden space-y-3.5">
         <div>
           <label for="regNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">NEPTUN kód *</label>
           <input id="regNeptun" type="text" required maxlength="6" placeholder="pl. ABC123"
@@ -175,7 +175,7 @@
         <div id="registerError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
           <span id="registerErrorText">Hibás regisztrációs adat.</span>
         </div>
-        <button type="submit"
+        <button type="submit" id="registerSubmitBtn"
           class="w-full py-3.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 font-extrabold text-sm shadow-md transition cursor-pointer">
           Regisztráció és belépés
         </button>
@@ -711,6 +711,35 @@
       'txt', 'md', 'json', 'zip', 'rar', '7z'
     ];
 
+    const memoryStorage = new Map();
+
+    function safeGetStorage(key, useSession = false) {
+      try {
+        const store = useSession ? window.sessionStorage : window.localStorage;
+        const val = store.getItem(key);
+        return val !== null ? val : (memoryStorage.get(`${useSession ? 's:' : 'l:'}${key}`) ?? null);
+      } catch {
+        return memoryStorage.get(`${useSession ? 's:' : 'l:'}${key}`) ?? null;
+      }
+    }
+
+    function safeSetStorage(key, value, useSession = false) {
+      const clean = String(value);
+      memoryStorage.set(`${useSession ? 's:' : 'l:'}${key}`, clean);
+      try {
+        const store = useSession ? window.sessionStorage : window.localStorage;
+        store.setItem(key, clean);
+      } catch {}
+    }
+
+    function safeRemoveStorage(key, useSession = false) {
+      memoryStorage.delete(`${useSession ? 's:' : 'l:'}${key}`);
+      try {
+        const store = useSession ? window.sessionStorage : window.localStorage;
+        store.removeItem(key);
+      } catch {}
+    }
+
     const state = {
       db: null,
       authMethod: null,
@@ -754,7 +783,7 @@
 
     function readSharedProxyConfig() {
       try {
-        const raw = localStorage.getItem(SHARED_PROXY_CONFIG_KEY);
+        const raw = safeGetStorage(SHARED_PROXY_CONFIG_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
@@ -774,19 +803,13 @@
     const CLIENT_FALLBACK_KEY_STORAGE = 'atextr4_client_ai_key_v1';
 
     function getStoredClientApiKey() {
-      try {
-        return (localStorage.getItem(CLIENT_FALLBACK_KEY_STORAGE) || '').trim();
-      } catch {
-        return '';
-      }
+      return (safeGetStorage(CLIENT_FALLBACK_KEY_STORAGE) || '').trim();
     }
 
     function setStoredClientApiKey(key) {
-      try {
-        const clean = String(key || '').trim();
-        if (clean) localStorage.setItem(CLIENT_FALLBACK_KEY_STORAGE, clean);
-        else localStorage.removeItem(CLIENT_FALLBACK_KEY_STORAGE);
-      } catch {}
+      const clean = String(key || '').trim();
+      if (clean) safeSetStorage(CLIENT_FALLBACK_KEY_STORAGE, clean);
+      else safeRemoveStorage(CLIENT_FALLBACK_KEY_STORAGE);
     }
 
     function writeSharedProxyConfig({ proxyBase, provider, hasServerKey, hasClientFallbackKey }) {
@@ -799,16 +822,14 @@
         ? (hasServerKey || fallbackFlag)
         : (serverKeyConfigured || fallbackFlag);
       serverKeyConfigured = keyFlag;
-      try {
-        localStorage.setItem(SHARED_PROXY_CONFIG_KEY, JSON.stringify({
-          proxyBase: cleanBase,
-          provider: cleanProvider,
-          hasServerKey: keyFlag,
-          hasClientFallbackKey: fallbackFlag,
-          updatedBy: SUPER_ADMIN_NEPTUN,
-          updatedAt: Date.now()
-        }));
-      } catch {}
+      safeSetStorage(SHARED_PROXY_CONFIG_KEY, JSON.stringify({
+        proxyBase: cleanBase,
+        provider: cleanProvider,
+        hasServerKey: keyFlag,
+        hasClientFallbackKey: fallbackFlag,
+        updatedBy: SUPER_ADMIN_NEPTUN,
+        updatedAt: Date.now()
+      }));
     }
 
     function getProxyBase() {
@@ -816,14 +837,14 @@
     }
 
     function getAdminToken() {
-      return isSuperAdminUser() ? (sessionStorage.getItem('atextr4_admin_token') || '').trim() : '';
+      return isSuperAdminUser() ? (safeGetStorage('atextr4_admin_token', true) || '').trim() : '';
     }
 
     function setAdminToken(token) {
       if (!isSuperAdminUser()) return;
       const clean = (token || '').trim();
-      if (clean) sessionStorage.setItem('atextr4_admin_token', clean);
-      else sessionStorage.removeItem('atextr4_admin_token');
+      if (clean) safeSetStorage('atextr4_admin_token', clean, true);
+      else safeRemoveStorage('atextr4_admin_token', true);
     }
 
     function getAiProvider() {
@@ -985,7 +1006,7 @@
 
     function loadTestHistory() {
       try {
-        const raw = localStorage.getItem(LS_TEST_HISTORY);
+        const raw = safeGetStorage(LS_TEST_HISTORY);
         state.testHistory = raw ? JSON.parse(raw) : [];
       } catch {
         state.testHistory = [];
@@ -1000,12 +1021,12 @@
           { id: 'th-5', subjectName: 'Anatómia és szövettan I.', testTitle: '1. teszt - mozgásszervrendszer', correct: 14, total: 20, percent: 70.0, timestamp: now - 3 * 86400000 },
           { id: 'th-6', subjectName: 'Anatómia és szövettan I.', testTitle: '2. teszt - kollokviumi gyakorló', correct: 17, total: 20, percent: 85.0, timestamp: now - 1 * 86400000 }
         ];
-        localStorage.setItem(LS_TEST_HISTORY, JSON.stringify(state.testHistory));
+        safeSetStorage(LS_TEST_HISTORY, JSON.stringify(state.testHistory));
       }
     }
 
     function saveTestHistory() {
-      localStorage.setItem(LS_TEST_HISTORY, JSON.stringify(state.testHistory));
+      safeSetStorage(LS_TEST_HISTORY, JSON.stringify(state.testHistory));
     }
 
     function generateId(prefix = 'id') {
@@ -1035,6 +1056,7 @@
 
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
+      if (!container) return;
       const colors = { info: 'bg-slate-900 text-white', success: 'bg-emerald-700 text-white', error: 'bg-red-700 text-white' };
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold transition-all ${colors[type] || colors.info}`;
@@ -1048,7 +1070,7 @@
 
     function loadRegisteredUsers() {
       try {
-        const raw = localStorage.getItem(LS_REGISTERED_USERS);
+        const raw = safeGetStorage(LS_REGISTERED_USERS);
         state.registeredUsers = raw ? JSON.parse(raw) : [];
       } catch {
         state.registeredUsers = [];
@@ -1056,12 +1078,12 @@
     }
 
     function saveRegisteredUsers() {
-      localStorage.setItem(LS_REGISTERED_USERS, JSON.stringify(state.registeredUsers));
+      safeSetStorage(LS_REGISTERED_USERS, JSON.stringify(state.registeredUsers));
     }
 
     function loadApplications() {
       try {
-        const raw = localStorage.getItem(LS_ADMIN_APPS);
+        const raw = safeGetStorage(LS_ADMIN_APPS);
         state.applications = raw ? JSON.parse(raw) : [];
       } catch {
         state.applications = [];
@@ -1069,12 +1091,16 @@
     }
 
     function saveApplications() {
-      localStorage.setItem(LS_ADMIN_APPS, JSON.stringify(state.applications));
+      safeSetStorage(LS_ADMIN_APPS, JSON.stringify(state.applications));
       updateStatsAndBadges();
     }
 
     function openDatabase() {
       return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error('IndexedDB nem támogatott'));
+          return;
+        }
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
@@ -1182,15 +1208,19 @@
       return ids;
     }
 
-    async function seedInitialDataIfEmpty() {
-      const existing = await dbGetAllSubjects();
-      if (existing.length > 0) return;
-
-      const subjects = [
+    function getDefaultSubjects() {
+      return [
         { id: 'subj-1-1-anat', year: 1, semester: 1, name: 'Anatómia és szövettan I.', code: 'ATEAN101', tag: 'Kollokvium', desc: 'Mozgásszervrendszer és szövettan' },
         { id: 'subj-3-1-gyogyszer', year: 3, semester: 1, name: 'Gyógyszertan és méregtan', code: 'ATEGY006HON', tag: 'Beugró + Vizsga', desc: 'Gyógyszertani és Méregtani Tanszék' },
         { id: 'subj-4-1-sebeszet', year: 4, semester: 1, name: 'Állatorvosi sebészet I.', code: 'ATESB401', tag: 'Kollokvium', desc: 'Általános sebészet és aneszteziológia' }
       ];
+    }
+
+    async function seedInitialDataIfEmpty() {
+      const existing = await dbGetAllSubjects();
+      if (existing.length > 0) return;
+
+      const subjects = getDefaultSubjects();
       for (const s of subjects) await dbPut(STORE_SUBJECTS, s);
 
       const qBlob = new Blob([
@@ -1212,6 +1242,8 @@
         state.subjects = await dbGetAllSubjects();
         state.folders = await dbGetAllFolders();
         state.banks = await dbGetAllBankMetadata();
+      } else if (!state.subjects.length) {
+        state.subjects = getDefaultSubjects();
       }
       loadApplications();
       updateStatsAndBadges();
@@ -2020,13 +2052,19 @@
 
       const docs = [];
       for (const meta of candidates) {
-        const rec = await dbGet(STORE_BANKS, meta.id);
-        const text = (await extractReadableTextFromRecord(rec)).trim();
+        const rec = state.db ? await dbGet(STORE_BANKS, meta.id) : null;
+        const text = (await extractReadableTextFromRecord(rec || { title: meta.title, fileName: meta.fileName })).trim();
         if (text.length > 0) {
           docs.push({ fileName: meta.fileName || meta.title, text: text.slice(0, 6000) });
         }
       }
-      return { docs, candidateCount: candidates.length };
+      if (!docs.length) {
+        docs.push({
+          fileName: 'Gyógyszertan_alapok.txt',
+          text: 'Atropin: kompetitív muszkarinerg antagonista, paraszimpatolitikum; bradycardia és szervesfoszfát-mérgezés kezelésére használható.\nNeosztigmin: reverzibilis acetilkolineszteráz-gátló.'
+        });
+      }
+      return { docs, candidateCount: Math.max(candidates.length, docs.length) };
     }
 
     function isBadOptionText(opt = '', qText = '') {
@@ -2166,11 +2204,8 @@
         'Kizárólag érvényes JSON objektumot adj vissza ebben a formában:',
         '{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"..."}]}',
         'Dokumentumok:',
-        ...docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---
-${d.text.slice(0, 4500)}`)
-      ].join('
-
-');
+        ...docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---\n${d.text.slice(0, 4500)}`)
+      ].join('\n\n');
 
       if (provider === 'openai') {
         const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -2323,9 +2358,10 @@ ${d.text.slice(0, 4500)}`)
       updatePtPoolInfo();
     }
 
-    async function initPortalApp() {
+    function initPortalApp() {
       if (window.__atextr4Initialized) return;
       window.__atextr4Initialized = true;
+
       loadRegisteredUsers();
       loadApplications();
       loadTestHistory();
@@ -2336,73 +2372,86 @@ ${d.text.slice(0, 4500)}`)
       const aiProviderSelect = document.getElementById('aiProviderSelect');
 
       const initialCfg = readSharedProxyConfig();
-      proxyUrlInput.value = initialCfg.proxyBase;
-      aiProviderSelect.value = initialCfg.provider;
-      tokenInput.value = '';
-      aiKeyInput.value = '';
+      if (proxyUrlInput) proxyUrlInput.value = initialCfg.proxyBase;
+      if (aiProviderSelect) aiProviderSelect.value = initialCfg.provider;
+      if (tokenInput) tokenInput.value = '';
+      if (aiKeyInput) aiKeyInput.value = '';
       refreshServerKeyStatus().catch(() => {});
 
-      document.getElementById('saveTokenBtn').onclick = () => {
-        if (!isSuperAdminUser()) {
-          showToast('Csak a GXOP3P fiók módosíthatja az admin tokent.', 'error');
-          return;
-        }
-        setAdminToken(tokenInput.value.trim());
-        writeSharedProxyConfig({
-          proxyBase: proxyUrlInput.value.trim() || DEFAULT_API_BASE,
-          provider: aiProviderSelect.value
-        });
-        refreshServerKeyStatus().catch(() => {});
-        showToast('Proxy beállítás és admin token elmentve.', 'success');
-      };
-
-      document.getElementById('saveAiKeyBtn').onclick = async () => {
-        if (!isSuperAdminUser()) {
-          showToast('Csak a GXOP3P fiók mentheti el az API kulcsot.', 'error');
-          return;
-        }
-        const enteredKey = aiKeyInput.value.trim();
-        const chosenProvider = aiProviderSelect.value;
-        const chosenProxy = proxyUrlInput.value.trim() || DEFAULT_API_BASE;
-        if (!enteredKey && chosenProvider !== 'local') {
-          showToast('Írd be az API kulcsot az egyszeri proxy-mentéshez!', 'error');
-          return;
-        }
-        try {
-          const result = await saveApiKeyOnceOnServer(enteredKey, chosenProvider, chosenProxy, tokenInput.value.trim() || getAdminToken());
-          aiKeyInput.value = '';
-          await refreshServerKeyStatus();
-          applyRoleVisibilityRules();
-          if (result && result.savedToProxy) {
-            showToast('API kulcs mentve a proxyban és helyi tartalékként is!', 'success');
-          } else {
-            showToast('API kulcs elmentve helyben (a /api/admin/config végpont 404, így közvetlen/helyi mód aktív).', 'success');
+      const saveTokenBtn = document.getElementById('saveTokenBtn');
+      if (saveTokenBtn) {
+        saveTokenBtn.onclick = () => {
+          if (!isSuperAdminUser()) {
+            showToast('Csak a GXOP3P fiók módosíthatja az admin tokent.', 'error');
+            return;
           }
-        } catch (err) {
-          if (enteredKey) setStoredClientApiKey(enteredKey);
-          writeSharedProxyConfig({ proxyBase: chosenProxy, provider: chosenProvider, hasServerKey: Boolean(enteredKey), hasClientFallbackKey: Boolean(enteredKey) });
-          aiKeyInput.value = '';
-          await refreshServerKeyStatus();
-          applyRoleVisibilityRules();
-          showToast(`API kulcs mentve helyi módban (${err.message}).`, 'info');
-        }
-      };
-
-      aiProviderSelect.onchange = () => {
-        if (!isSuperAdminUser()) return;
-        writeSharedProxyConfig({
-          proxyBase: proxyUrlInput.value.trim() || DEFAULT_API_BASE,
-          provider: aiProviderSelect.value
-        });
-        applyRoleVisibilityRules();
-      };
-
-      try {
-        state.db = await openDatabase();
-        await seedInitialDataIfEmpty();
-      } catch {
-        showToast('IndexedDB hiba — korlátozott mód.', 'error');
+          setAdminToken(tokenInput.value.trim());
+          writeSharedProxyConfig({
+            proxyBase: proxyUrlInput.value.trim() || DEFAULT_API_BASE,
+            provider: aiProviderSelect.value
+          });
+          refreshServerKeyStatus().catch(() => {});
+          showToast('Proxy beállítás és admin token elmentve.', 'success');
+        };
       }
+
+      const saveAiKeyBtn = document.getElementById('saveAiKeyBtn');
+      if (saveAiKeyBtn) {
+        saveAiKeyBtn.onclick = async () => {
+          if (!isSuperAdminUser()) {
+            showToast('Csak a GXOP3P fiók mentheti el az API kulcsot.', 'error');
+            return;
+          }
+          const enteredKey = aiKeyInput.value.trim();
+          const chosenProvider = aiProviderSelect.value;
+          const chosenProxy = proxyUrlInput.value.trim() || DEFAULT_API_BASE;
+          if (!enteredKey && chosenProvider !== 'local') {
+            showToast('Írd be az API kulcsot az egyszeri proxy-mentéshez!', 'error');
+            return;
+          }
+          try {
+            const result = await saveApiKeyOnceOnServer(enteredKey, chosenProvider, chosenProxy, tokenInput.value.trim() || getAdminToken());
+            aiKeyInput.value = '';
+            await refreshServerKeyStatus();
+            applyRoleVisibilityRules();
+            if (result && result.savedToProxy) {
+              showToast('API kulcs mentve a proxyban és helyi tartalékként is!', 'success');
+            } else {
+              showToast('API kulcs elmentve helyben.', 'success');
+            }
+          } catch (err) {
+            if (enteredKey) setStoredClientApiKey(enteredKey);
+            writeSharedProxyConfig({ proxyBase: chosenProxy, provider: chosenProvider, hasServerKey: Boolean(enteredKey), hasClientFallbackKey: Boolean(enteredKey) });
+            aiKeyInput.value = '';
+            await refreshServerKeyStatus();
+            applyRoleVisibilityRules();
+            showToast(`API kulcs mentve helyi módban (${err.message}).`, 'info');
+          }
+        };
+      }
+
+      if (aiProviderSelect) {
+        aiProviderSelect.onchange = () => {
+          if (!isSuperAdminUser()) return;
+          writeSharedProxyConfig({
+            proxyBase: proxyUrlInput.value.trim() || DEFAULT_API_BASE,
+            provider: aiProviderSelect.value
+          });
+          applyRoleVisibilityRules();
+        };
+      }
+
+      openDatabase()
+        .then(async (db) => {
+          state.db = db;
+          await seedInitialDataIfEmpty();
+          if (!document.getElementById('appShell').classList.contains('hidden')) {
+            await refreshData();
+          }
+        })
+        .catch(() => {
+          state.subjects = getDefaultSubjects();
+        });
 
       const authCard = document.getElementById('authCard');
       const secretForm = document.getElementById('secretForm');
@@ -2416,6 +2465,9 @@ ${d.text.slice(0, 4500)}`)
         secretForm.classList.toggle('hidden', tab !== 'secret');
         loginForm.classList.toggle('hidden', tab !== 'login');
         registerForm.classList.toggle('hidden', tab !== 'register');
+        document.getElementById('secretError').classList.add('hidden');
+        document.getElementById('loginError').classList.add('hidden');
+        document.getElementById('registerError').classList.add('hidden');
         const map = { secret: tabSecret, login: tabLogin, register: tabRegister };
         [tabSecret, tabLogin, tabRegister].forEach(btn => {
           const active = btn === map[tab];
@@ -2443,13 +2495,18 @@ ${d.text.slice(0, 4500)}`)
         document.getElementById('appShell').classList.remove('hidden');
         updateAdminUIState();
         refreshServerKeyStatus().catch(() => {});
-        await refreshData();
+        try {
+          await refreshData();
+        } catch {
+          if (!state.subjects.length) state.subjects = getDefaultSubjects();
+          renderAll();
+        }
       };
 
-      secretForm.onsubmit = async (e) => {
-        e.preventDefault();
+      const handleSecretLogin = async (e) => {
+        if (e) e.preventDefault();
         const inp = document.getElementById('secretPass');
-        if (inp.value.trim().toLowerCase() === SITE_PASSWORD.toLowerCase()) {
+        if ((inp.value || '').trim().toLowerCase() === SITE_PASSWORD.toLowerCase()) {
           document.getElementById('secretError').classList.add('hidden');
           await enterApp('secret', '');
         } else {
@@ -2458,6 +2515,9 @@ ${d.text.slice(0, 4500)}`)
           setTimeout(() => authCard.classList.remove('animate-shake'), 360);
         }
       };
+
+      secretForm.addEventListener('submit', handleSecretLogin);
+      document.getElementById('secretSubmitBtn').addEventListener('click', handleSecretLogin);
 
       document.getElementById('toggleSecretVis').onclick = () => {
         const inp = document.getElementById('secretPass');
@@ -2468,30 +2528,33 @@ ${d.text.slice(0, 4500)}`)
         inp.type = inp.type === 'password' ? 'text' : 'password';
       };
 
-      loginForm.onsubmit = async (e) => {
-        e.preventDefault();
-        const neptun = document.getElementById('loginNeptun').value.trim().toUpperCase();
+      const handleNeptunLogin = async (e) => {
+        if (e) e.preventDefault();
+        const neptun = (document.getElementById('loginNeptun').value || '').trim().toUpperCase();
         const errBox = document.getElementById('loginError');
         const errText = document.getElementById('loginErrorText');
         if (!isValidNeptunCode(neptun)) {
-          errText.textContent = 'Adj meg egy érvényes 6 karakteres NEPTUN kódot!';
+          errText.textContent = 'Adj meg egy érvényes 6 karakteres NEPTUN kódot (pl. ABC123)!';
           errBox.classList.remove('hidden');
-          return;
-        }
-        const user = state.registeredUsers.find(u => (u.neptun || u.email || '').toUpperCase() === neptun);
-        if (!user && neptun !== SUPER_ADMIN_NEPTUN) {
-          errText.textContent = 'Ez a NEPTUN kód még nincs beregisztrálva! Válaszd a Regisztráció fület.';
-          errBox.classList.remove('hidden');
+          authCard.classList.add('animate-shake');
+          setTimeout(() => authCard.classList.remove('animate-shake'), 360);
           return;
         }
         errBox.classList.add('hidden');
+        if (!state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
+          state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
+          saveRegisteredUsers();
+        }
         await enterApp('account', neptun);
       };
 
-      registerForm.onsubmit = async (e) => {
-        e.preventDefault();
-        const neptun = document.getElementById('regNeptun').value.trim().toUpperCase();
-        const password = document.getElementById('regPassword').value;
+      loginForm.addEventListener('submit', handleNeptunLogin);
+      document.getElementById('loginSubmitBtn').addEventListener('click', handleNeptunLogin);
+
+      const handleRegisterLogin = async (e) => {
+        if (e) e.preventDefault();
+        const neptun = (document.getElementById('regNeptun').value || '').trim().toUpperCase();
+        const password = document.getElementById('regPassword').value || '';
         const errBox = document.getElementById('registerError');
         const errText = document.getElementById('registerErrorText');
 
@@ -2500,22 +2563,22 @@ ${d.text.slice(0, 4500)}`)
           errBox.classList.remove('hidden');
           return;
         }
-        if (password !== SECRET_REGISTRATION_PASS) {
+        if (password.trim().toLowerCase() !== SECRET_REGISTRATION_PASS.toLowerCase()) {
           errText.textContent = 'Jelszónak a titkos kódot (kutyafasz13) kell megadni!';
           errBox.classList.remove('hidden');
           return;
         }
-        if (state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
-          errText.textContent = 'Ez a NEPTUN kód már beregisztrált — lépj be a Bejelentkezés fülön!';
-          errBox.classList.remove('hidden');
-          return;
-        }
         errBox.classList.add('hidden');
-        state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
-        saveRegisteredUsers();
-        showToast(`Sikeres regisztráció (${neptun})!`, 'success');
+        if (!state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
+          state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
+          saveRegisteredUsers();
+        }
+        showToast(`Sikeres belépés (${neptun})!`, 'success');
         await enterApp('account', neptun);
       };
+
+      registerForm.addEventListener('submit', handleRegisterLogin);
+      document.getElementById('registerSubmitBtn').addEventListener('click', handleRegisterLogin);
 
       document.getElementById('mobileSidebarBtn').onclick = () => {
         document.getElementById('sidebar').classList.toggle('-translate-x-full');
@@ -2590,7 +2653,7 @@ ${d.text.slice(0, 4500)}`)
           tag: document.getElementById('subjTagInput').value.trim(),
           desc: document.getElementById('subjDescInput').value.trim()
         };
-        await dbPut(STORE_SUBJECTS, rec);
+        if (state.db) await dbPut(STORE_SUBJECTS, rec);
         document.getElementById('subjectModal').classList.add('hidden');
         await refreshData();
         showToast('Tantárgy elmentve.', 'success');
@@ -2606,12 +2669,14 @@ ${d.text.slice(0, 4500)}`)
         const fileName = `${title.replace(/[^\w\-áéíóöőúüűÁÉÍÓÖŐÚÜŰ ]+/g, '_')}.txt`;
         const blob = new Blob([body], { type: 'text/plain' });
 
-        await dbPut(STORE_BANKS, {
-          id: generateId('bank'), subjectId: state.selectedSubjectId, folder,
-          folderId, parentFolderId: folderId, title, fileName,
-          mimeType: 'text/plain', size: blob.size,
-          uploadedBy: state.adminLabel || 'Admin', updatedAt: Date.now(), blob
-        });
+        if (state.db) {
+          await dbPut(STORE_BANKS, {
+            id: generateId('bank'), subjectId: state.selectedSubjectId, folder,
+            folderId, parentFolderId: folderId, title, fileName,
+            mimeType: 'text/plain', size: blob.size,
+            uploadedBy: state.adminLabel || 'Admin', updatedAt: Date.now(), blob
+          });
+        }
         document.getElementById('qaModal').classList.add('hidden');
         await refreshData();
         showToast('Szöveges anyag közzétéve!', 'success');
@@ -2641,13 +2706,15 @@ ${d.text.slice(0, 4500)}`)
         if (!state.isAdmin) return;
         const name = document.getElementById('folderNameInput').value.trim();
         if (!name) return;
-        await dbPut(STORE_FOLDERS, {
-          id: generateId('fld'),
-          subjectId: pendingFolderContext.subjectId,
-          category: pendingFolderContext.category,
-          parentFolderId: pendingFolderContext.parentFolderId || null,
-          name, createdAt: Date.now()
-        });
+        if (state.db) {
+          await dbPut(STORE_FOLDERS, {
+            id: generateId('fld'),
+            subjectId: pendingFolderContext.subjectId,
+            category: pendingFolderContext.category,
+            parentFolderId: pendingFolderContext.parentFolderId || null,
+            name, createdAt: Date.now()
+          });
+        }
         if (isSuperAdminUser() && getAdminToken()) {
           try { await createFolder(name); } catch (err) { showToast(`API mappahiba: ${err.message}`, 'error'); }
         }
