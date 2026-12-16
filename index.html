@@ -771,16 +771,40 @@
       };
     }
 
-    function writeSharedProxyConfig({ proxyBase, provider, hasServerKey }) {
+    const CLIENT_FALLBACK_KEY_STORAGE = 'atextr4_client_ai_key_v1';
+
+    function getStoredClientApiKey() {
+      try {
+        return (localStorage.getItem(CLIENT_FALLBACK_KEY_STORAGE) || '').trim();
+      } catch {
+        return '';
+      }
+    }
+
+    function setStoredClientApiKey(key) {
+      try {
+        const clean = String(key || '').trim();
+        if (clean) localStorage.setItem(CLIENT_FALLBACK_KEY_STORAGE, clean);
+        else localStorage.removeItem(CLIENT_FALLBACK_KEY_STORAGE);
+      } catch {}
+    }
+
+    function writeSharedProxyConfig({ proxyBase, provider, hasServerKey, hasClientFallbackKey }) {
       const cleanBase = normalizeProxyBase(proxyBase || DEFAULT_API_BASE);
       const cleanProvider = provider || 'gemini';
-      const keyFlag = typeof hasServerKey === 'boolean' ? hasServerKey : serverKeyConfigured;
+      const fallbackFlag = typeof hasClientFallbackKey === 'boolean'
+        ? hasClientFallbackKey
+        : Boolean(getStoredClientApiKey());
+      const keyFlag = typeof hasServerKey === 'boolean'
+        ? (hasServerKey || fallbackFlag)
+        : (serverKeyConfigured || fallbackFlag);
       serverKeyConfigured = keyFlag;
       try {
         localStorage.setItem(SHARED_PROXY_CONFIG_KEY, JSON.stringify({
           proxyBase: cleanBase,
           provider: cleanProvider,
           hasServerKey: keyFlag,
+          hasClientFallbackKey: fallbackFlag,
           updatedBy: SUPER_ADMIN_NEPTUN,
           updatedAt: Date.now()
         }));
@@ -838,22 +862,50 @@
     async function saveApiKeyOnceOnServer(apiKey, provider, proxyBase, adminToken) {
       const base = normalizeProxyBase(proxyBase);
       const cleanKey = String(apiKey || '').trim();
+      const cleanProvider = provider || 'gemini';
+      if (cleanKey) {
+        setStoredClientApiKey(cleanKey);
+      }
       const headers = { 'Content-Type': 'application/json' };
       if (adminToken) headers['Authorization'] = `Bearer ${adminToken}`;
-      const res = await fetch(`${base}/api/admin/config`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          provider: provider || 'gemini',
-          apiKey: cleanKey
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || `Proxy mentési hiba (${res.status})`);
+      const candidatePaths = ['/api/admin/config', '/admin/config'];
+      let lastErr = null;
+      for (const path of candidatePaths) {
+        try {
+          const res = await fetch(`${base}${path}`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              provider: cleanProvider,
+              apiKey: cleanKey
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            writeSharedProxyConfig({
+              proxyBase: base,
+              provider: cleanProvider,
+              hasServerKey: Boolean(cleanKey),
+              hasClientFallbackKey: Boolean(cleanKey)
+            });
+            return { ...data, savedToProxy: true };
+          }
+          lastErr = new Error(data.error || `Proxy mentési hiba (${res.status})`);
+        } catch (err) {
+          lastErr = err;
+        }
       }
-      writeSharedProxyConfig({ proxyBase: base, provider: provider || 'gemini', hasServerKey: Boolean(cleanKey) });
-      return data;
+      writeSharedProxyConfig({
+        proxyBase: base,
+        provider: cleanProvider,
+        hasServerKey: Boolean(cleanKey),
+        hasClientFallbackKey: Boolean(cleanKey)
+      });
+      return {
+        savedToProxy: false,
+        savedLocally: Boolean(cleanKey),
+        warning: lastErr ? lastErr.message : 'Proxy végpont nem érhető el'
+      };
     }
 
     function applyRoleVisibilityRules() {
@@ -2107,6 +2159,63 @@
       return { cards, allStatements };
     }
 
+    async function callDirectProviderApi(provider, apiKey, docs, count, level) {
+      const prompt = [
+        `Készíts ${count} darab magyar nyelvű, állatorvostudományi ${level === 'exam' ? 'szigorlati / államvizsga szintű klinikai' : 'kollokviumi / beugró szintű'} feleletválasztós tesztkérdést kizárólag az alábbi dokumentumok alapján.`,
+        'Minden kérdéshez pontosan 4 válaszlehetőséget adj, és pontosan 1 legyen helyes.',
+        'Kizárólag érvényes JSON objektumot adj vissza ebben a formában:',
+        '{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"..."}]}',
+        'Dokumentumok:',
+        ...docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---
+${d.text.slice(0, 4500)}`)
+      ].join('
+
+');
+
+      if (provider === 'openai') {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            temperature: 0.3,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: 'Pontos, szigorú állatorvosi vizsgakérdés-generátor asszisztens vagy.' },
+              { role: 'user', content: prompt }
+            ]
+          })
+        });
+        if (!res.ok) throw new Error(`OpenAI API hiba (${res.status})`);
+        const data = await res.json();
+        const content = data?.choices?.[0]?.message?.content || '{}';
+        const parsed = JSON.parse(content);
+        return Array.isArray(parsed.questions) ? parsed.questions : [];
+      }
+
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(geminiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.3,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      if (!res.ok) throw new Error(`Gemini API hiba (${res.status})`);
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
+      const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      const parsed = JSON.parse(cleanedJson);
+      return Array.isArray(parsed.questions) ? parsed.questions : [];
+    }
+
     async function generateQuestionsWithAI(docs, count, level) {
       const selectedProvider = getAiProvider();
       const fallbackSource = docs.map(d => d.fileName).join(', ');
@@ -2133,6 +2242,18 @@
             }
           }
         } catch {}
+
+        const storedKey = getStoredClientApiKey();
+        if (storedKey) {
+          try {
+            const directProvider = selectedProvider === 'openai' ? 'openai' : 'gemini';
+            const rawList = await callDirectProviderApi(directProvider, storedKey, docs, count, level);
+            const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
+            if (qs.length > 0) {
+              return { questions: qs, engine: `${directProvider === 'openai' ? 'OpenAI' : 'Gemini'} (mentett kulcs)` };
+            }
+          } catch {}
+        }
       }
 
       const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
@@ -2248,17 +2369,22 @@
           return;
         }
         try {
-          await saveApiKeyOnceOnServer(enteredKey, chosenProvider, chosenProxy, tokenInput.value.trim() || getAdminToken());
+          const result = await saveApiKeyOnceOnServer(enteredKey, chosenProvider, chosenProxy, tokenInput.value.trim() || getAdminToken());
           aiKeyInput.value = '';
           await refreshServerKeyStatus();
           applyRoleVisibilityRules();
-          showToast('API kulcs 1x elmentve a szerveren — mások kulcs nélkül használhatják!', 'success');
+          if (result && result.savedToProxy) {
+            showToast('API kulcs mentve a proxyban és helyi tartalékként is!', 'success');
+          } else {
+            showToast('API kulcs elmentve helyben (a /api/admin/config végpont 404, így közvetlen/helyi mód aktív).', 'success');
+          }
         } catch (err) {
-          writeSharedProxyConfig({ proxyBase: chosenProxy, provider: chosenProvider, hasServerKey: Boolean(enteredKey) });
+          if (enteredKey) setStoredClientApiKey(enteredKey);
+          writeSharedProxyConfig({ proxyBase: chosenProxy, provider: chosenProvider, hasServerKey: Boolean(enteredKey), hasClientFallbackKey: Boolean(enteredKey) });
           aiKeyInput.value = '';
           await refreshServerKeyStatus();
           applyRoleVisibilityRules();
-          showToast(`Helyi proxy-beállítás frissítve (${err.message}). Ellenőrizd a /api/admin/config végpontot.`, 'info');
+          showToast(`API kulcs mentve helyi módban (${err.message}).`, 'info');
         }
       };
 
