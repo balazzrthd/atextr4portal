@@ -2384,9 +2384,23 @@
       const proxyBase = getProxyBase();
 
       if (selectedProvider !== 'local') {
+        const storedKey = getStoredClientApiKey();
+        if (storedKey) {
+          try {
+            const directProvider = selectedProvider === 'openai' ? 'openai' : 'gemini';
+            const rawList = await callDirectProviderApi(directProvider, storedKey, docs, count, level);
+            const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
+            if (qs.length > 0) {
+              return { questions: qs, engine: `${directProvider === 'openai' ? 'OpenAI' : 'Gemini'} (mentett kulcs)` };
+            }
+          } catch (err) {
+            showToast(`Közvetlen ${selectedProvider.toUpperCase()} hívás sikertelen (${err.message}), proxy/helyi tartalék...`, 'info');
+          }
+        }
+
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 3500);
+          const timeoutId = setTimeout(() => controller.abort(), 8000);
           const res = await fetch(`${proxyBase}/api/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
