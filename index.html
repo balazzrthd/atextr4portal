@@ -2153,48 +2153,121 @@
       return out;
     }
 
-    function buildQuizletCardsFromDocs(docs) {
+    function splitClinicalStatements(text = '') {
+      const rawLines = String(text || '')
+        .split(/\r?\n+/)
+        .map(l => l.replace(/^(?:\d+[.)]|[-•*▪▸►]+|\s*(?:I\s*\/\s*H|Igaz\s*\/\s*Hamis)\s*:?)\s*/i, '').trim())
+        .filter(l => l.length >= 12 && !isXmlNoiseText(l));
+
+      const statements = [];
+      for (const line of rawLines) {
+        const sentences = line
+          .split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9(])/)
+          .map(s => s.trim())
+          .filter(s => s.length >= 14 && !isXmlNoiseText(s));
+        if (sentences.length > 0) {
+          for (const s of sentences) statements.push(s);
+        } else {
+          statements.push(line);
+        }
+      }
+      return statements;
+    }
+
+    function extractConceptAndFact(stmt = '') {
+      const cleaned = stmt.replace(/[.!?]+$/, '').trim();
+      const colonIdx = cleaned.search(/[:–—-]/);
+      if (colonIdx > 3 && colonIdx < 48) {
+        const concept = cleaned.slice(0, colonIdx).replace(/^A(?:z)?\s+/i, '').trim();
+        const detail = cleaned.slice(colonIdx + 1).trim();
+        if (concept.length >= 3 && detail.length >= 10) {
+          return { concept, detail, full: cleaned };
+        }
+      }
+      const words = cleaned.split(/\s+/);
+      const concept = words.slice(0, Math.min(3, words.length)).join(' ').replace(/^(A|Az|Egy)\s+/i, '');
+      return { concept, detail: cleaned, full: cleaned };
+    }
+
+    function buildQuizletCardsFromDocs(docs, level = 'exam') {
       const cards = [];
       const allStatements = [];
+      const allDetails = [];
+      const allConcepts = [];
 
       for (const d of docs) {
-        const lines = String(d.text || '')
-          .split(/\r?\n+/)
-          .map(l => l.replace(/^[\s•\-*]+/, '').trim())
-          .filter(l => l.length >= 6 && !isXmlNoiseText(l));
+        const stmts = splitClinicalStatements(d.text);
+        for (const st of stmts) {
+          const shortStmt = st.length > 195 ? st.slice(0, 192).trim() + '...' : st;
+          allStatements.push(shortStmt);
+          const parsed = extractConceptAndFact(shortStmt);
+          if (parsed.detail.length >= 10) allDetails.push(parsed.detail);
+          if (parsed.concept.length >= 3) allConcepts.push(parsed.concept);
+        }
+      }
 
-        for (const line of lines) {
-          const qMatch = line.match(/^([^?]{5,180}\?)\s*(.*)$/);
+      for (const d of docs) {
+        const stmts = splitClinicalStatements(d.text);
+        for (let i = 0; i < stmts.length; i++) {
+          const st = stmts[i].length > 195 ? stmts[i].slice(0, 192).trim() + '...' : stmts[i];
+          const qMatch = st.match(/^([^?]{8,175}\?)\s*(.*)$/);
           if (qMatch) {
             const qStr = qMatch[1].trim();
             const rest = qMatch[2].trim();
-            const optsFromRest = rest
-              ? rest.split(/[\/;|]+/).map(s => s.trim()).filter(s => s.length >= 2 && !s.endsWith('?'))
-              : [];
+            const parsedAns = rest ? extractConceptAndFact(rest) : null;
+            const ansText = parsedAns ? parsedAns.full : (allDetails[i % Math.max(1, allDetails.length)] || st);
             cards.push({
               question: qStr,
-              options: optsFromRest,
-              answer: optsFromRest[0] || '',
-              explanation: rest ? `Forrás (${d.fileName}): ${rest}` : `Kérdés a(z) ${d.fileName} dokumentumból.`,
+              options: [ansText],
+              answer: ansText,
+              explanation: `Szakmai hivatkozás (${d.fileName}): ${ansText}`,
               source: d.fileName
             });
             continue;
           }
 
-          if (line.length >= 16 && line.length <= 220) {
-            allStatements.push(line);
+          const { concept, detail, full } = extractConceptAndFact(st);
+          const isClinical = level === 'exam';
+          const modeIdx = i % 3;
+
+          if (modeIdx === 0 && concept.length >= 3 && detail.length >= 12) {
+            const stem = isClinical
+              ? `Melyik állítás jellemzi pontosan a(z) „${concept}” alkalmazását és hatását a klinikai gyakorlatban?`
+              : `Melyik állítás igaz a(z) „${concept}” témakörére a tananyag alapján?`;
             cards.push({
-              question: `Melyik állítás igazolható a(z) ${d.fileName} dokumentum alapján?`,
-              options: [line],
-              answer: line,
-              explanation: `Forrás (${d.fileName}): ${line}`,
+              question: stem,
+              options: [detail],
+              answer: detail,
+              explanation: `A(z) ${d.fileName} tananyag alapján: ${full}.`,
+              source: d.fileName
+            });
+          } else if (modeIdx === 1 && concept.length >= 3) {
+            const stem = isClinical
+              ? `Melyik hatóanyagra vagy szakkifejezésre vonatkozik az alábbi klinikai/farmakológiai jellemző: „${detail.slice(0, 145)}”?`
+              : `Melyik fogalomhoz vagy hatóanyaghoz kapcsolódik az alábbi megállapítás: „${detail.slice(0, 145)}”?`;
+            cards.push({
+              question: stem,
+              options: [concept],
+              answer: concept,
+              explanation: `Kapcsolódó megállapítás (${d.fileName}): ${full}.`,
+              source: d.fileName
+            });
+          } else {
+            const stem = isClinical
+              ? `Melyik állítás felel meg a szakmai protokoll és a tananyag megállapításainak?`
+              : `Melyik megállapítás helyes a feldolgozott tananyag szerint?`;
+            cards.push({
+              question: stem,
+              options: [full],
+              answer: full,
+              explanation: `Forrás (${d.fileName}): ${full}.`,
               source: d.fileName
             });
           }
         }
       }
 
-      return { cards, allStatements };
+      return { cards, allStatements, allDetails, allConcepts };
     }
 
     async function callDirectProviderApi(provider, apiKey, docs, count, level) {
@@ -2291,36 +2364,65 @@
         }
       }
 
-      const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
-      const vetDistractors = [
-        'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
-        'Szupportív folyadék-, elektrolit- és tüneti kezelés kiegészítő alkalmazása',
-        'Széles spektrumú empirikus szer alkalmazása rezisztencia-kontroll mellett',
-        'Antimikrobiális kezelés mellőzése, ha a kórkép nem bakteriális eredetű'
+      const { cards, allStatements, allDetails, allConcepts } = buildQuizletCardsFromDocs(docs, level);
+      const vetClinicalDistractors = [
+        'Kizárólag célzott, tenyésztési és rezisztenciavizsgálaton alapuló terápia indokolt',
+        'A szer alkalmazása fokozott klinikai monitorozást és szupportív ellátást igényel',
+        'Széles spektrumú empirikus kezelés mérlegelhető súlyos, akut tünetek esetén',
+        'Ellenjavallt vagy fokozott körültekintéssel alkalmazandó az adott fajban vagy állapotban'
+      ];
+      const vetConceptDistractors = [
+        'Széles spektrumú béta-laktám készítmény',
+        'Aminoglikozid típusú antibiotikum',
+        'Szupportív folyadék- és elektrolitterápia',
+        'Célzott antimikrobiális protokoll'
       ];
 
       const rawQuestions = [];
       for (let i = 0; i < count; i++) {
         const card = cards.length > 0 ? cards[i % cards.length] : null;
         const doc = docs[i % docs.length];
-        const cleanQ = card ? card.question : `Melyik szempont érvényesül a(z) ${doc.fileName} tananyagban?`;
+        const cleanQ = card
+          ? card.question
+          : (level === 'exam'
+              ? `Melyik klinikai és farmakológiai szempont érvényesül a(z) ${doc.fileName} anyagában?`
+              : `Melyik állítás helyes a(z) ${doc.fileName} dokumentum alapján?`);
+
+        const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer)
+          ? card.answer
+          : (allStatements[i % Math.max(1, allStatements.length)] || vetClinicalDistractors[0]);
+
+        const isConceptQuestion = rightAns.split(/\s+/).length <= 4 && !/[.;:]/.test(rightAns);
         const distractors = [];
-        for (const st of allStatements) {
-          if (distractors.length >= 3) break;
-          if (!isBadOptionText(st, cleanQ) && st.toLowerCase() !== (card?.answer || '').toLowerCase() && !distractors.includes(st)) {
-            distractors.push(st);
+        const sourcePool = isConceptQuestion
+          ? [...allConcepts, ...vetConceptDistractors]
+          : [...allDetails, ...allStatements, ...vetClinicalDistractors];
+
+        for (let k = 0; k < sourcePool.length && distractors.length < 3; k++) {
+          const cand = sourcePool[(i + k + 1) % sourcePool.length];
+          if (
+            cand &&
+            !isBadOptionText(cand, cleanQ) &&
+            cand.toLowerCase() !== rightAns.toLowerCase() &&
+            !distractors.some(d => d.toLowerCase() === cand.toLowerCase())
+          ) {
+            distractors.push(cand);
           }
         }
-        for (const vd of vetDistractors) {
+
+        const fallbackPool = isConceptQuestion ? vetConceptDistractors : vetClinicalDistractors;
+        for (const fp of fallbackPool) {
           if (distractors.length >= 3) break;
-          if (!distractors.includes(vd)) distractors.push(vd);
+          if (fp.toLowerCase() !== rightAns.toLowerCase() && !distractors.some(d => d.toLowerCase() === fp.toLowerCase())) {
+            distractors.push(fp);
+          }
         }
-        const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer) ? card.answer : vetDistractors[0];
+
         rawQuestions.push({
           question: cleanQ,
           options: [rightAns, ...distractors.slice(0, 3)],
           correctIndex: 0,
-          explanation: card?.explanation || `Forrás: ${doc.fileName}.`,
+          explanation: card?.explanation || `Forrás (${doc.fileName}): ${rightAns}.`,
           source: card?.source || doc.fileName
         });
       }
@@ -2769,6 +2871,7 @@
         startBtn.textContent = 'Teszt indítása...';
         try {
           const { questions, engine } = await generateQuestionsWithAI(docs, count, level);
+          const displayEngine = `${engine} (Quizlet mód)`;
           if (!Array.isArray(questions) || questions.length === 0) {
             throw new Error('Nem sikerült kérdéseket előállítani a dokumentumból.');
           }
@@ -2777,7 +2880,7 @@
           state.practiceTest.currentIndex = 0;
 
           if (state.isAdmin) {
-            document.getElementById('ptModeBadge').textContent = `AI: ${engine}`;
+            document.getElementById('ptModeBadge').textContent = `AI: ${displayEngine}`;
             document.getElementById('ptModeBadge').classList.remove('hidden');
           } else {
             document.getElementById('ptModeBadge').textContent = '';
@@ -2792,7 +2895,7 @@
             const q = state.practiceTest.questions[idx];
             document.getElementById('ptProgressText').textContent = `${idx + 1} / ${state.practiceTest.questions.length}. kérdés`;
             document.getElementById('ptQuestionSource').textContent = state.isAdmin
-              ? `Forrás: ${q.source} • ${engine}`
+              ? `Forrás: ${q.source} • ${displayEngine}`
               : `Forrás: ${q.source}`;
             document.getElementById('ptQuestionText').textContent = q.question;
             const box = document.getElementById('ptOptionsBox');
