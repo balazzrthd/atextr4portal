@@ -43,34 +43,40 @@
   </style>
 </head>
 <body class="bg-stone-100 text-slate-800 antialiased selection:bg-rose-900 selection:text-amber-100">
-  <!-- Felső API & AI kulcssáv (csak GXOP3P számára látható) -->
+  <!-- Felső API & AI kulcssáv (csak GXOP3P számára látható — kulcs szerveroldalon/proxyban tárolva) -->
   <div id="api-auth-bar" class="hidden bg-stone-900 text-stone-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b border-amber-500/20">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 font-bold">AI / API</span>
+      <span class="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 font-bold">AI / PROXY</span>
+      <input id="proxyUrlInput" type="text" autocomplete="off" spellcheck="false" data-lpignore="true"
+        placeholder="Backend proxy URL (pl. https://.../api)"
+        class="px-2.5 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white w-56 max-w-full outline-none focus:border-amber-400" />
       <select id="aiProviderSelect" class="px-2.5 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white outline-none focus:border-amber-400">
-        <option value="gemini" selected>Gemini API (állatorvosi vizsgagenerátor)</option>
+        <option value="gemini" selected>Gemini (Proxy által kezelt)</option>
+        <option value="openai">OpenAI / ChatGPT (Proxy által kezelt)</option>
+        <option value="auto">Auto (Backend proxy)</option>
+        <option value="local">Helyi intelligens generátor (kulcs nélkül)</option>
       </select>
       <input id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" data-lpignore="true"
-        placeholder="Gemini API kulcs (AQ... / AIza...)"
-        class="px-3 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white w-64 max-w-full outline-none focus:border-amber-400" />
+        placeholder="Egyszeri admin kulcs (proxyba mentve)"
+        class="px-3 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white w-56 max-w-full outline-none focus:border-amber-400" />
       <button id="saveAiKeyBtn" type="button"
         class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
-        AI kulcs mentése
+        Mentés (1x)
       </button>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <label for="apiTokenInput" class="text-amber-200 font-semibold">API token:</label>
-      <input id="apiTokenInput" type="text" autocomplete="off" spellcheck="false" data-lpignore="true"
-        placeholder="Bearer token..."
-        class="px-3 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white w-52 max-w-full outline-none focus:border-amber-400" />
+      <span id="proxyKeyStatusBadge" class="px-2 py-0.5 rounded bg-stone-800 text-stone-300 font-mono">Kulcs: ellenőrzés...</span>
+      <label for="apiTokenInput" class="text-amber-200 font-semibold">Admin token:</label>
+      <input id="apiTokenInput" type="password" autocomplete="off" spellcheck="false" data-lpignore="true"
+        placeholder="Admin / Bearer token..."
+        class="px-3 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white w-44 max-w-full outline-none focus:border-amber-400" />
       <button id="saveTokenBtn" type="button"
         class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-rose-950 font-bold cursor-pointer">
         Token mentése
       </button>
     </div>
   </div>
-
-  <!-- Értesítési (Toast) konténer -->
+<!-- Értesítési (Toast) konténer -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- ==================== 1. BELÉPŐKAPU (3 FÜL) ==================== -->
@@ -556,7 +562,7 @@
     </div>
   </div>
 
-  <!-- ==================== PRÓBATESZT (GEMINI API ALAPÚ) ==================== -->
+  <!-- ==================== PRÓBATESZT (AI + DOKUMENTUM ALAPÚ) ==================== -->
   <div id="practiceTestModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
     <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
       <div class="px-6 py-4 bg-rose-950 text-white flex items-center justify-between gap-3">
@@ -565,7 +571,7 @@
           <p id="ptSubtitle" class="text-xs text-rose-200/80">Szakorvosi / szigorlati / kollokviumi kérdések a feltöltött dokumentumokból</p>
         </div>
         <div class="flex items-center gap-3">
-          <span id="ptModeBadge" class="hidden px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[11px] font-bold">Gemini API</span>
+          <span id="ptModeBadge" class="hidden px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[11px] font-bold">AI: Auto</span>
           <span id="ptTimerBadge" class="hidden px-3 py-1 rounded-full bg-amber-400 text-rose-950 text-xs font-mono font-extrabold">00:00</span>
           <button id="ptCloseBtn" type="button" class="p-1.5 rounded-xl hover:bg-rose-900 text-rose-200 cursor-pointer" aria-label="Bezárás">✕</button>
         </div>
@@ -681,140 +687,118 @@
   </div>
 
   <script>
-    const API_BASE = 'https://atextr4-api.onrender.com';
+    const DEFAULT_API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:8787' : 'https://atextr4-api.onrender.com';
     const SITE_PASSWORD = 'kutyafasz13';
     const MASTER_ADMIN_CODE = 'admin123';
     const SUPER_ADMIN_NEPTUN = 'GXOP3P';
-    const SHARED_AI_CONFIG_KEY = 'atextr4_shared_ai_config_v1';
-    const DEFAULT_GEMINI_KEY = 'AQ.Ab8RN6JQdNGqF03MmX_Q-LUAPGVqvqWV72TjtkDvQvwgyfHWiA';
+    const SHARED_PROXY_CONFIG_KEY = 'atextr4_shared_proxy_config_v1';
+    let serverKeyConfigured = false;
 
-    const DB_NAME = 'Atextr4QuestionBankDB_v3';
-    const DB_VERSION = 2;
-    const STORE_SUBJECTS = 'subjects';
-    const STORE_BANKS = 'question_banks';
-    const STORE_FOLDERS = 'folders';
-    const LS_ADMIN_APPS = 'atextr4_admin_applications';
-    const LS_REGISTERED_USERS = 'atextr4_registered_users';
-    const LS_TEST_HISTORY = 'atextr4_test_history_v1';
-    const SECRET_REGISTRATION_PASS = 'kutyafasz13';
-
-    const ALLOWED_UPLOAD_EXTENSIONS = [
-      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv',
-      'jpg', 'jpeg', 'png', 'webp', 'gif',
-      'txt', 'md', 'json', 'zip', 'rar', '7z'
-    ];
-
-    const state = {
-      db: null,
-      selectedYear: 3,
-      selectedSemester: 1,
-      selectedFolder: 'question_banks',
-      selectedSubfolderId: null,
-      expandedYears: new Set([1, 2, 3, 4, 5, 6]),
-      selectedSubjectId: null,
-      searchQuery: '',
-      authMethod: null,
-      currentUserEmail: '',
-      isAdmin: false,
-      adminLabel: '',
-      subjects: [],
-      folders: [],
-      banks: [],
-      applications: [],
-      registeredUsers: [],
-      testHistory: [],
-      selectedHistorySubject: '__ALL__',
-      activeTestSubjectName: '',
-      editingSubjectId: null,
-      previewObjectUrl: null,
-      practiceTest: {
-        questions: [],
-        answers: [],
-        currentIndex: 0,
-        timeLimitSec: 900,
-        remainingSec: 900,
-        timerId: null
-      }
-    };
-
-    function isSuperAdminUser() {
-      const userCode = String(state.currentUserEmail || '').trim().toUpperCase();
-      return Boolean(state.isAdmin && userCode === SUPER_ADMIN_NEPTUN);
+    function normalizeProxyBase(rawUrl = '') {
+      const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
+      if (!cleaned) return DEFAULT_API_BASE;
+      return cleaned.endsWith('/api') ? cleaned.slice(0, -4) : cleaned;
     }
 
-    function ensureInitialSharedConfig() {
+    function readSharedProxyConfig() {
       try {
-        const raw = localStorage.getItem(SHARED_AI_CONFIG_KEY);
-        if (!raw) {
-          const initial = {
-            provider: 'gemini',
-            aiKey: DEFAULT_GEMINI_KEY,
-            token: sessionStorage.getItem('atextr4_token') || '',
-            updatedBy: SUPER_ADMIN_NEPTUN,
-            updatedAt: Date.now()
-          };
-          localStorage.setItem(SHARED_AI_CONFIG_KEY, JSON.stringify(initial));
-          sessionStorage.setItem('atextr4_ai_provider', 'gemini');
-          sessionStorage.setItem('atextr4_ai_key', DEFAULT_GEMINI_KEY);
-        } else {
-          const parsed = JSON.parse(raw);
-          if (!parsed.aiKey) {
-            parsed.aiKey = DEFAULT_GEMINI_KEY;
-            parsed.provider = 'gemini';
-            localStorage.setItem(SHARED_AI_CONFIG_KEY, JSON.stringify(parsed));
-            sessionStorage.setItem('atextr4_ai_provider', 'gemini');
-            sessionStorage.setItem('atextr4_ai_key', DEFAULT_GEMINI_KEY);
-          }
-        }
-      } catch {}
-    }
-
-    function readSharedAiConfig() {
-      ensureInitialSharedConfig();
-      try {
-        const raw = localStorage.getItem(SHARED_AI_CONFIG_KEY);
+        const raw = localStorage.getItem(SHARED_PROXY_CONFIG_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
-            provider: 'gemini',
-            aiKey: parsed.aiKey || DEFAULT_GEMINI_KEY,
-            token: parsed.token || ''
+            proxyBase: normalizeProxyBase(parsed.proxyBase || DEFAULT_API_BASE),
+            provider: parsed.provider || 'gemini',
+            hasServerKey: Boolean(parsed.hasServerKey)
           };
         }
       } catch {}
       return {
+        proxyBase: DEFAULT_API_BASE,
         provider: 'gemini',
-        aiKey: sessionStorage.getItem('atextr4_ai_key') || DEFAULT_GEMINI_KEY,
-        token: sessionStorage.getItem('atextr4_token') || ''
+        hasServerKey: false
       };
     }
 
-    function writeSharedAiConfig({ aiKey, token }) {
-      const cleanKey = ((aiKey || '').trim() || DEFAULT_GEMINI_KEY);
-      const cleanToken = (token || '').trim();
+    function writeSharedProxyConfig({ proxyBase, provider, hasServerKey }) {
+      const cleanBase = normalizeProxyBase(proxyBase || DEFAULT_API_BASE);
+      const cleanProvider = provider || 'gemini';
+      const keyFlag = typeof hasServerKey === 'boolean' ? hasServerKey : serverKeyConfigured;
+      serverKeyConfigured = keyFlag;
       try {
-        localStorage.setItem(SHARED_AI_CONFIG_KEY, JSON.stringify({
-          provider: 'gemini',
-          aiKey: cleanKey,
-          token: cleanToken,
+        localStorage.setItem(SHARED_PROXY_CONFIG_KEY, JSON.stringify({
+          proxyBase: cleanBase,
+          provider: cleanProvider,
+          hasServerKey: keyFlag,
           updatedBy: SUPER_ADMIN_NEPTUN,
           updatedAt: Date.now()
         }));
       } catch {}
-      sessionStorage.setItem('atextr4_ai_provider', 'gemini');
-      sessionStorage.setItem('atextr4_ai_key', cleanKey);
-      if (cleanToken) sessionStorage.setItem('atextr4_token', cleanToken);
-      else sessionStorage.removeItem('atextr4_token');
     }
 
-    function getToken() {
-      return readSharedAiConfig().token || sessionStorage.getItem('atextr4_token') || '';
+    function getProxyBase() {
+      return readSharedProxyConfig().proxyBase;
     }
-    function getAiKey() {
-      return readSharedAiConfig().aiKey || sessionStorage.getItem('atextr4_ai_key') || DEFAULT_GEMINI_KEY;
+
+    function getAdminToken() {
+      return isSuperAdminUser() ? (sessionStorage.getItem('atextr4_admin_token') || '').trim() : '';
     }
+
+    function setAdminToken(token) {
+      if (!isSuperAdminUser()) return;
+      const clean = (token || '').trim();
+      if (clean) sessionStorage.setItem('atextr4_admin_token', clean);
+      else sessionStorage.removeItem('atextr4_admin_token');
+    }
+
     function getAiProvider() {
-      return 'gemini';
+      return readSharedProxyConfig().provider || 'gemini';
+    }
+
+    async function refreshServerKeyStatus() {
+      const cfg = readSharedProxyConfig();
+      const statusBadge = document.getElementById('proxyKeyStatusBadge');
+      try {
+        const res = await fetch(`${cfg.proxyBase}/api/status`, { method: 'GET' });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const configured = Boolean(data.configured ?? data.hasKey ?? cfg.hasServerKey);
+          writeSharedProxyConfig({ proxyBase: cfg.proxyBase, provider: data.provider || cfg.provider, hasServerKey: configured });
+          if (statusBadge) {
+            statusBadge.textContent = configured ? 'Kulcs: mentve a proxyban' : 'Kulcs: nincs beállítva';
+            statusBadge.className = configured
+              ? 'px-2 py-0.5 rounded bg-emerald-900/80 text-emerald-200 font-mono'
+              : 'px-2 py-0.5 rounded bg-amber-900/70 text-amber-200 font-mono';
+          }
+          return configured;
+        }
+      } catch {}
+      serverKeyConfigured = cfg.hasServerKey;
+      if (statusBadge) {
+        statusBadge.textContent = cfg.hasServerKey ? 'Kulcs: mentve (helyi jelzés)' : 'Kulcs: proxy ellenőrzésre vár';
+        statusBadge.className = 'px-2 py-0.5 rounded bg-stone-800 text-stone-300 font-mono';
+      }
+      return cfg.hasServerKey;
+    }
+
+    async function saveApiKeyOnceOnServer(apiKey, provider, proxyBase, adminToken) {
+      const base = normalizeProxyBase(proxyBase);
+      const cleanKey = String(apiKey || '').trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (adminToken) headers['Authorization'] = `Bearer ${adminToken}`;
+      const res = await fetch(`${base}/api/admin/config`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          provider: provider || 'gemini',
+          apiKey: cleanKey
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Proxy mentési hiba (${res.status})`);
+      }
+      writeSharedProxyConfig({ proxyBase: base, provider: provider || 'gemini', hasServerKey: Boolean(cleanKey) });
+      return data;
     }
 
     function applyRoleVisibilityRules() {
@@ -825,10 +809,12 @@
 
       const ptBadge = document.getElementById('ptModeBadge');
       const ptSub = document.getElementById('ptSubtitle');
+      const prov = getAiProvider();
+      const cfg = readSharedProxyConfig();
 
       if (ptBadge) {
         if (state.isAdmin) {
-          ptBadge.textContent = 'Gemini API (aktív)';
+          ptBadge.textContent = `AI Proxy: ${prov}${cfg.hasServerKey ? ' (kulcs mentve)' : ''}`;
           ptBadge.classList.remove('hidden');
         } else {
           ptBadge.textContent = '';
@@ -837,20 +823,17 @@
       }
 
       if (ptSub) {
-        if (state.isAdmin) {
-          ptSub.textContent = 'Gemini API által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
-        } else {
-          ptSub.textContent = 'Szakorvosi / szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
-        }
+        ptSub.textContent = 'Szakorvosi / szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
       }
     }
 
     async function createFolder(name) {
-      const token = getToken();
-      if (!token) throw new Error('Hiányzó API token');
-      const res = await fetch(`${API_BASE}/api/folders`, {
+      const token = getAdminToken();
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(`${getProxyBase()}/api/folders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers,
         body: JSON.stringify({ name })
       });
       const data = await res.json().catch(() => ({}));
@@ -859,13 +842,14 @@
     }
 
     async function uploadFile(file) {
-      const token = getToken();
-      if (!token) throw new Error('Hiányzó API token');
+      const token = getAdminToken();
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch(`${API_BASE}/api/upload`, {
+      const headers = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(`${getProxyBase()}/api/upload`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
         body: formData
       });
       const data = await res.json().catch(() => ({}));
@@ -874,11 +858,12 @@
     }
 
     async function deleteFileOnServer(fileId, fileName) {
-      const token = getToken();
-      if (!token) return;
-      const res = await fetch(`${API_BASE}/api/files/${encodeURIComponent(fileId)}`, {
+      const token = getAdminToken();
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(`${getProxyBase()}/api/files/${encodeURIComponent(fileId)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ fileName })
       });
       if (!res.ok && res.status !== 404) {
@@ -1734,7 +1719,7 @@
           uploadedBy: state.adminLabel || 'Admin', updatedAt: Date.now(), blob: file
         });
         added++;
-        if (getToken()) {
+        if (isSuperAdminUser() && getAdminToken()) {
           try { await uploadFile(file); } catch (err) { showToast(`API feltöltési hiba: ${err.message}`, 'error'); }
         }
       }
@@ -1858,36 +1843,6 @@
         return txt || fallbackMetaText;
       }
 
-      const key = getAiKey();
-      const isPdf = lower.endsWith('.pdf') || (rec.mimeType || '').includes('pdf');
-      const isImage = (rec.mimeType || '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(lower);
-      const isDocx = lower.endsWith('.docx') || (rec.mimeType || '').includes('wordprocessingml');
-      const isZipLike = isDocx || /\.(xlsx|pptx|zip)$/i.test(lower);
-
-      if (key && (key.startsWith('AIza') || key.startsWith('AQ.')) && (isPdf || isImage) && rec.blob.size <= 15 * 1024 * 1024) {
-        try {
-          const b64 = await blobToBase64(rec.blob);
-          const mime = isPdf ? 'application/pdf' : (rec.mimeType || 'image/jpeg');
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { inlineData: { mimeType: mime, data: b64 } },
-                  { text: 'Olvasd be pontosan a dokumentum teljes szövegét és kérdéseit/válaszait magyarul.' }
-                ]
-              }],
-              generationConfig: { temperature: 0.1 }
-            })
-          });
-          const data = await res.json();
-          const parsed = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-          if (res.ok && parsed && parsed.length > 20) return parsed.slice(0, 14000);
-        } catch {}
-      }
-
       if (isZipLike && typeof window.JSZip !== 'undefined') {
         try {
           const buf = await rec.blob.arrayBuffer();
@@ -1987,7 +1942,8 @@
 
       return [
         `Feladat: Állíts össze pontosan ${count} darab, magas színvonalú, magyar nyelvű, ${levelDesc} állatorvosi feleletválasztós vizsgakérdést a mellékelt tananyagok és kérdésbankok szakmai tartalmára építve.`,
-        `Válaszolj KIZÁRÓLAG érvényes JSON objektummal ebben a formátumban:\n{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]}`,
+        `Válaszolj KIZÁRÓLAG érvényes JSON objektummal ebben a formátumban:
+{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]}`,
         corpusText
       ].join('\n\n');
     }
@@ -2090,7 +2046,7 @@
           }
         } catch {}
       }
-      throw new Error('A Gemini válasza nem tartalmazott érvényes JSON kérdéslistát.');
+      throw new Error('Az AI válasza nem tartalmazott érvényes JSON kérdéslistát.');
     }
 
     function buildQuizletCardsFromDocs(docs) {
@@ -2137,71 +2093,34 @@
       return { cards, allStatements };
     }
 
-    async function callBackendProxyGenerate({ prompt, level }) {
-      const headers = { 'Content-Type': 'application/json' };
-      const token = getToken();
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
-      const res = await fetch(`${API_BASE}/api/practice-test/generate`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ prompt, provider: 'gemini', level })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || `Backend proxy hiba (${res.status})`);
-      }
-      return data;
-    }
-
     async function generateQuestionsWithAI(docs, count, level) {
-      const rawKey = (getAiKey() || DEFAULT_GEMINI_KEY).trim();
-      const prompt = buildVetPrompt(docs, count, level);
+      const selectedProvider = getAiProvider();
       const fallbackSource = docs.map(d => d.fileName).join(', ');
+      const proxyBase = getProxyBase();
 
-      // 1. Szerveroldali proxy végpont (provider: gemini)
-      try {
-        const proxyData = await callBackendProxyGenerate({ prompt, level });
-        const rawProxyText = proxyData.rawText || (proxyData.questions ? JSON.stringify({ questions: proxyData.questions }) : '');
-        const qs = parseAiQuestionsJson(rawProxyText, fallbackSource, count);
-        if (qs.length > 0) {
-          return { questions: qs, engine: 'Gemini API (Proxy)' };
-        }
-      } catch {}
-
-      // 2. Közvetlen Gemini API hívás a mentett Gemini kulccsal
-      if (rawKey && (rawKey.startsWith('AIza') || rawKey.startsWith('AQ.'))) {
-        const isAqKey = rawKey.startsWith('AQ.');
-        const reqBody = JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
-        });
-        let res, data = {};
-        if (isAqKey) {
-          res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': rawKey },
-            body: reqBody
-          });
-          data = await res.json().catch(() => ({}));
-        } else {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
-          res = await fetch(url, {
+      if (selectedProvider !== 'local') {
+        try {
+          const res = await fetch(`${proxyBase}/api/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: reqBody
+            body: JSON.stringify({
+              provider: selectedProvider,
+              level,
+              count,
+              docs: docs.map(d => ({ fileName: d.fileName, text: d.text }))
+            })
           });
-          data = await res.json().catch(() => ({}));
-        }
-        if (res.ok) {
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const qs = parseAiQuestionsJson(text, fallbackSource, count);
-          if (qs.length > 0) return { questions: qs, engine: 'Gemini 2.5 Flash' };
-        }
+          if (res.ok) {
+            const data = await res.json().catch(() => ({}));
+            const rawList = Array.isArray(data.questions) ? data.questions : [];
+            const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
+            if (qs.length > 0) {
+              return { questions: qs, engine: data.engine || `Proxy (${selectedProvider})` };
+            }
+          }
+        } catch {}
       }
 
-      // 3. Helyi dokumentum-alapú generátor tartalékként
       const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
       const vetDistractors = [
         'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
@@ -2236,7 +2155,7 @@
         });
       }
 
-      return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Gemini API (Helyi)' };
+      return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Helyi vizsgagenerátor' };
     }
 
     async function updatePtPoolInfo() {
@@ -2272,39 +2191,70 @@
     async function initPortalApp() {
       if (window.__atextr4Initialized) return;
       window.__atextr4Initialized = true;
-      ensureInitialSharedConfig();
       loadRegisteredUsers();
       loadApplications();
       loadTestHistory();
 
+      const proxyUrlInput = document.getElementById('proxyUrlInput');
       const tokenInput = document.getElementById('apiTokenInput');
       const aiKeyInput = document.getElementById('aiKeyInput');
       const aiProviderSelect = document.getElementById('aiProviderSelect');
 
-      tokenInput.value = getToken();
-      aiKeyInput.value = getAiKey();
-      aiProviderSelect.value = 'gemini';
+      const initialCfg = readSharedProxyConfig();
+      proxyUrlInput.value = initialCfg.proxyBase;
+      aiProviderSelect.value = initialCfg.provider;
+      tokenInput.value = '';
+      aiKeyInput.value = '';
+      refreshServerKeyStatus();
 
       document.getElementById('saveTokenBtn').onclick = () => {
         if (!isSuperAdminUser()) {
-          showToast('Csak a GXOP3P fiók módosíthatja az API tokent.', 'error');
+          showToast('Csak a GXOP3P fiók módosíthatja az admin tokent.', 'error');
           return;
         }
-        const val = tokenInput.value.trim();
-        writeSharedAiConfig({ aiKey: getAiKey(), token: val });
-        showToast(val ? 'API token véglegesen elmentve minden felhasználónak.' : 'API token törölve.', 'success');
+        setAdminToken(tokenInput.value.trim());
+        writeSharedProxyConfig({
+          proxyBase: proxyUrlInput.value.trim() || DEFAULT_API_BASE,
+          provider: aiProviderSelect.value
+        });
+        refreshServerKeyStatus();
+        showToast('Proxy beállítás és admin token elmentve.', 'success');
       };
 
-      document.getElementById('saveAiKeyBtn').onclick = () => {
+      document.getElementById('saveAiKeyBtn').onclick = async () => {
         if (!isSuperAdminUser()) {
-          showToast('Csak a GXOP3P fiók módosíthatja a Gemini API kulcsot.', 'error');
+          showToast('Csak a GXOP3P fiók mentheti el az API kulcsot.', 'error');
           return;
         }
-        const val = aiKeyInput.value.trim() || DEFAULT_GEMINI_KEY;
-        aiKeyInput.value = val;
-        writeSharedAiConfig({ aiKey: val, token: getToken() });
+        const enteredKey = aiKeyInput.value.trim();
+        const chosenProvider = aiProviderSelect.value;
+        const chosenProxy = proxyUrlInput.value.trim() || DEFAULT_API_BASE;
+        if (!enteredKey && chosenProvider !== 'local') {
+          showToast('Írd be az API kulcsot az egyszeri proxy-mentéshez!', 'error');
+          return;
+        }
+        try {
+          await saveApiKeyOnceOnServer(enteredKey, chosenProvider, chosenProxy, tokenInput.value.trim() || getAdminToken());
+          aiKeyInput.value = '';
+          await refreshServerKeyStatus();
+          applyRoleVisibilityRules();
+          showToast('API kulcs 1x elmentve a szerveren — mások kulcs nélkül használhatják!', 'success');
+        } catch (err) {
+          writeSharedProxyConfig({ proxyBase: chosenProxy, provider: chosenProvider, hasServerKey: Boolean(enteredKey) });
+          aiKeyInput.value = '';
+          await refreshServerKeyStatus();
+          applyRoleVisibilityRules();
+          showToast(`Helyi proxy-beállítás frissítve (${err.message}). Ellenőrizd a /api/admin/config végpontot.`, 'info');
+        }
+      };
+
+      aiProviderSelect.onchange = () => {
+        if (!isSuperAdminUser()) return;
+        writeSharedProxyConfig({
+          proxyBase: proxyUrlInput.value.trim() || DEFAULT_API_BASE,
+          provider: aiProviderSelect.value
+        });
         applyRoleVisibilityRules();
-        showToast('Gemini API kulcs véglegesen elmentve.', 'success');
       };
 
       try {
@@ -2349,6 +2299,7 @@
         document.getElementById('authScreen').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
         updateAdminUIState();
+        await refreshServerKeyStatus();
         await refreshData();
       };
 
@@ -2537,7 +2488,7 @@
           parentFolderId: pendingFolderContext.parentFolderId || null,
           name, createdAt: Date.now()
         });
-        if (getToken()) {
+        if (isSuperAdminUser() && getAdminToken()) {
           try { await createFolder(name); } catch (err) { showToast(`API mappahiba: ${err.message}`, 'error'); }
         }
         document.getElementById('folderModal').classList.add('hidden');
