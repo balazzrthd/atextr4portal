@@ -131,20 +131,34 @@
 
       <form id="loginForm" onsubmit="return false;" class="hidden space-y-4">
         <div>
-          <label for="loginEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-            Egyetemi e-mail cím (@student.univet.hu)
+          <label for="loginNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            NEPTUN kód (beregisztrált hallgatóknak)
           </label>
-          <input id="loginEmail" type="email" required autocomplete="email" placeholder="nev@student.univet.hu"
-            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm" />
+          <input id="loginNeptun" type="text" required autocomplete="username" maxlength="6" placeholder="pl. ABC123"
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm uppercase font-mono tracking-wider" />
+          <p class="text-[11px] text-slate-400 mt-1">Ha már beregisztráltál, elég megadni a NEPTUN kódodat.</p>
+        </div>
+        <div id="loginError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+          <span id="loginErrorText">Ez a NEPTUN kód még nincs beregisztrálva! Válaszd a Regisztráció fület.</span>
+        </div>
+        <button type="submit"
+          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
+          Belépés NEPTUN kóddal
+        </button>
+      </form>
+
+      <form id="registerForm" onsubmit="return false;" class="hidden space-y-3.5">
+        <div>
+          <label for="regNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">NEPTUN kód *</label>
+          <input id="regNeptun" type="text" required maxlength="6" placeholder="pl. ABC123"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm uppercase font-mono tracking-wider" />
         </div>
         <div>
-          <label for="loginPass" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-            Jelszó
-          </label>
+          <label for="regPassword" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Jelszó (titkos kód) *</label>
           <div class="relative">
-            <input id="loginPass" type="password" required autocomplete="current-password" placeholder="Írd be a jelszavad..."
-              class="w-full px-4 py-3.5 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm pr-11" />
-            <button type="button" id="toggleLoginVis" title="Jelszó mutatása/elrejtése"
+            <input id="regPassword" type="password" required autocomplete="new-password" placeholder="Add meg a titkos kódot..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm pr-11" />
+            <button type="button" id="toggleRegVis" title="Jelszó mutatása/elrejtése"
               class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -152,45 +166,7 @@
               </svg>
             </button>
           </div>
-        </div>
-        <div id="loginError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
-          <span id="loginErrorText">Hibás e-mail cím vagy jelszó!</span>
-        </div>
-        <button type="submit"
-          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
-          Belépés a portálra
-        </button>
-      </form>
-
-      <form id="registerForm" onsubmit="return false;" class="hidden space-y-3.5">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="regName" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Teljes név</label>
-            <input id="regName" type="text" required placeholder="pl. Kovács Béla"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
-          </div>
-          <div>
-            <label for="regYear" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Évfolyam</label>
-            <select id="regYear" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm bg-white">
-              <option value="1">1. évfolyam</option>
-              <option value="2">2. évfolyam</option>
-              <option value="3" selected>3. évfolyam</option>
-              <option value="4">4. évfolyam</option>
-              <option value="5">5. évfolyam</option>
-              <option value="6">6. évfolyam</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label for="regEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Egyetemi e-mail cím *</label>
-          <input id="regEmail" type="email" required placeholder="nev@student.univet.hu"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
-          <p class="text-[11px] text-slate-400 mt-1">Csak a <strong>@student.univet.hu</strong> végződésű címek engedélyezettek.</p>
-        </div>
-        <div>
-          <label for="regPassword" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Jelszó *</label>
-          <input id="regPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Legalább 6 karakter..."
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
+          <p class="text-[11px] text-slate-400 mt-1">Jelszónak a titkos kódot (<code class="font-semibold text-rose-900">kutyafasz13</code>) kell megadni.</p>
         </div>
         <div id="registerError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
           <span id="registerErrorText">Hibás regisztrációs adat.</span>
@@ -241,24 +217,17 @@
         </div>
 
         <div class="flex items-center gap-2 order-2 md:order-3 shrink-0">
-          <span id="userEmailBadge" class="hidden xl:inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-900/60 text-amber-100 border border-amber-400/30 max-w-[230px] truncate"></span>
-          <span id="roleBadge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-900/90 text-rose-100 border border-rose-700/70">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            Hallgatói nézet
-          </span>
+          <span id="userNeptunBadge" class="hidden xl:inline-flex items-center px-3 py-1.5 rounded-full text-xs font-mono font-bold bg-rose-900/60 text-amber-200 border border-amber-400/30"></span>
           <button id="headerPracticeTestBtn" type="button"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
             <span>📝</span>
             <span>Próbateszt</span>
           </button>
-          <button id="adminModalTriggerBtn" type="button"
+          <button id="profileModalTriggerBtn" type="button"
             class="relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 text-xs font-extrabold shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
-            <span id="adminBtnLabel">Admin / Jelentkezés</span>
+            <span>👤</span>
+            <span id="profileBtnLabel">Profil</span>
             <span id="pendingAppsBadge" class="hidden -top-1.5 -right-1.5 absolute px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold">0</span>
-          </button>
-          <button id="logoutBtn" type="button" title="Zárolás"
-            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-900 hover:bg-rose-800 text-rose-100 border border-rose-700/80 text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap">
-            <span>Zárolás</span>
           </button>
         </div>
       </div>
@@ -327,106 +296,121 @@
     </div>
   </div>
 
-  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
+  <div id="profileModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
       <div class="px-6 py-4 bg-rose-950 text-white flex items-center justify-between">
         <div>
-          <h3 class="text-base sm:text-lg font-extrabold text-amber-300">Adminisztrációs központ</h3>
-          <p class="text-xs text-rose-200/80">www.atextr4.hu • Jogosultságkezelés</p>
+          <h3 class="text-base sm:text-lg font-extrabold text-amber-300">Hallgatói profil & Tanulási előzmények</h3>
+          <p id="profileSubtitleText" class="text-xs text-rose-200/80">Hallgatói nézet • www.atextr4.hu</p>
         </div>
-        <button id="adminModalClose" type="button" class="p-1.5 rounded-xl hover:bg-rose-900 text-rose-200 cursor-pointer" aria-label="Bezárás">✕</button>
+        <button id="profileModalClose" type="button" class="p-1.5 rounded-xl hover:bg-rose-900 text-rose-200 cursor-pointer" aria-label="Bezárás">✕</button>
       </div>
 
-      <div class="flex border-b border-stone-200 bg-stone-50 px-4 pt-2 gap-2">
-        <button type="button" data-admin-tab="login" class="admin-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-rose-900 text-rose-950 bg-white cursor-pointer">
-          Admin belépés
+      <div class="flex flex-wrap border-b border-stone-200 bg-stone-50 px-4 pt-2 gap-1.5">
+        <button type="button" data-profile-tab="overview" class="profile-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-rose-900 text-rose-950 bg-white cursor-pointer">
+          Hallgatói nézet & Admin jelentkezés
         </button>
-        <button type="button" data-admin-tab="apply" class="admin-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
-          Admin jelentkezés
+        <button type="button" data-profile-tab="history" class="profile-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+          Tanulási előzmények
         </button>
-        <button type="button" id="adminApprovalsTabBtn" data-admin-tab="approvals" class="hidden admin-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+        <button type="button" id="adminApprovalsTabBtn" data-profile-tab="approvals" class="hidden profile-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
           Jelentkezések (<span id="modalPendingCount">0</span>)
         </button>
       </div>
 
-      <div class="p-6 overflow-y-auto space-y-5">
-        <div id="adminTabLogin" class="space-y-4">
-          <div id="adminAlreadyActiveBox" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <p class="text-sm font-bold text-emerald-900">Admin mód aktív</p>
-                <p id="activeAdminNameText" class="text-xs text-emerald-700"></p>
-              </div>
-              <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-bold">AKTÍV</span>
+      <div class="p-6 overflow-y-auto space-y-6">
+        <!-- 1. FÜL: HALLGATÓI NÉZET & ADMIN JELENTKEZÉS -->
+        <div id="profileTabOverview" class="space-y-5">
+          <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-900">Aktuális státusz</span>
+              <p id="profileRoleStatusText" class="text-sm font-extrabold text-slate-900 mt-0.5">Hallgatói nézet</p>
+              <p id="profileNeptunStatusText" class="text-xs text-slate-500 mt-0.5">NEPTUN: —</p>
             </div>
-            <button id="exitAdminModeBtn" type="button"
-              class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer">
-              Visszaváltás Hallgatói nézetre
-            </button>
+            <div id="adminAlreadyActiveBox" class="hidden">
+              <button id="exitAdminModeBtn" type="button"
+                class="py-2 px-3.5 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer">
+                Vissza Hallgatói nézetre
+              </button>
+            </div>
           </div>
 
-          <form id="adminLoginForm" class="space-y-4">
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                Admin belépési kulcs vagy ATEX-XXXX kód
-              </label>
-              <input id="adminCodeInput" type="password" required placeholder="Add meg az admin kódot..."
-                class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm" />
-              <p class="text-[11px] text-slate-400 mt-1.5">
-                Főadmin kulcs: <code class="px-1.5 py-0.5 rounded bg-stone-100 text-rose-900 font-semibold">admin123</code>
-              </p>
-            </div>
-            <p id="adminLoginError" class="hidden text-xs font-semibold text-red-600">Érvénytelen admin kulcs!</p>
-            <button type="submit"
-              class="w-full py-3 px-4 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 font-bold text-sm transition cursor-pointer">
-              Admin mód aktiválása
-            </button>
-          </form>
-        </div>
-
-        <div id="adminTabApply" class="hidden space-y-4">
-          <form id="adminApplyForm" class="space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-4 rounded-2xl border border-stone-200 space-y-3">
+            <h4 class="text-sm font-extrabold text-slate-900">Admin jelentkezés</h4>
+            <form id="adminApplyForm" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Teljes név *</label>
+                  <input id="appName" type="text" required placeholder="pl. Kiss Anna"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Évfolyam *</label>
+                  <select id="appYear" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800 bg-white">
+                    <option value="1">1. évfolyam</option>
+                    <option value="2">2. évfolyam</option>
+                    <option value="3" selected>3. évfolyam</option>
+                    <option value="4">4. évfolyam</option>
+                    <option value="5">5. évfolyam</option>
+                    <option value="6">6. évfolyam</option>
+                  </select>
+                </div>
+              </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Teljes név *</label>
-                <input id="appName" type="text" required placeholder="pl. Kiss Anna"
+                <label class="block text-xs font-semibold text-slate-600 mb-1">NEPTUN kód vagy elérhetőség *</label>
+                <input id="appContact" type="text" required placeholder="pl. ABC123"
                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Évfolyam *</label>
-                <select id="appYear" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800 bg-white">
-                  <option value="1">1. évfolyam</option>
-                  <option value="2">2. évfolyam</option>
-                  <option value="3" selected>3. évfolyam</option>
-                  <option value="4">4. évfolyam</option>
-                  <option value="5">5. évfolyam</option>
-                  <option value="6">6. évfolyam</option>
-                </select>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Indoklás *</label>
+                <textarea id="appReason" rows="2" required placeholder="Mely tantárgyakhoz töltenél fel anyagot?"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800 resize-y"></textarea>
               </div>
+              <button type="submit"
+                class="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 font-extrabold text-xs sm:text-sm transition cursor-pointer">
+                Admin jelentkezés beküldése
+              </button>
+            </form>
+            <div class="pt-2 border-t border-stone-200">
+              <p class="text-xs font-bold text-slate-700 mb-1.5">Beküldött jelentkezések:</p>
+              <div id="publicApplicationsList" class="space-y-1.5 max-h-32 overflow-y-auto"></div>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Neptun kód vagy @student.univet.hu e-mail *</label>
-              <input id="appContact" type="text" required placeholder="pl. ABC123 vagy anna@student.univet.hu"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Indoklás *</label>
-              <textarea id="appReason" rows="3" required placeholder="Mely tantárgyakhoz töltenél fel anyagot?"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-800 resize-y"></textarea>
-            </div>
-            <button type="submit"
-              class="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 font-extrabold text-sm transition cursor-pointer">
-              Admin hozzáférés igénylése
-            </button>
-          </form>
+          </div>
 
-          <div class="pt-3 border-t border-stone-200">
-            <p class="text-xs font-bold text-slate-700 mb-2">Beküldött jelentkezések állapota:</p>
-            <div id="publicApplicationsList" class="space-y-2 max-h-44 overflow-y-auto"></div>
+          <div class="p-4 rounded-2xl border border-stone-200 bg-stone-50/60 space-y-3">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Admin mód aktiválása</h4>
+            <form id="adminLoginForm" class="flex flex-col sm:flex-row gap-2">
+              <input id="adminCodeInput" type="password" required placeholder="Admin kulcs (pl. admin123)"
+                class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm bg-white" />
+              <button type="submit"
+                class="px-4 py-2.5 rounded-xl bg-rose-900 hover:bg-rose-800 text-amber-100 text-xs font-bold transition cursor-pointer shrink-0">
+                Aktiválás
+              </button>
+            </form>
+            <p id="adminLoginError" class="hidden text-xs font-semibold text-red-600">Érvénytelen admin kulcs!</p>
           </div>
         </div>
 
-        <div id="adminTabApprovals" class="hidden space-y-3">
+        <!-- 2. FÜL: TANULÁSI ELŐZMÉNYEK (TANTÁRGY VÁLASZTÓ + SÁVOK + GRAFIKON) -->
+        <div id="profileTabHistory" class="hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-stone-50 p-4 rounded-2xl border border-stone-200">
+            <div>
+              <label for="historySubjectSelect" class="block text-[11px] font-extrabold uppercase tracking-wider text-rose-900 mb-1">
+                Értékelendő tantárgy kiválasztása
+              </label>
+              <p class="text-xs text-slate-500">Válassz tantárgyat a teszteredmények és a fejlődési ív értékeléséhez.</p>
+            </div>
+            <select id="historySubjectSelect"
+              class="px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 text-sm font-bold text-slate-900 bg-white min-w-[220px] outline-none">
+              <option value="__ALL__">Összes tantárgy</option>
+            </select>
+          </div>
+
+          <div id="historyContentArea" class="space-y-5"></div>
+        </div>
+
+        <!-- 3. FÜL: ADMIN JÓVÁHAGYÁSOK -->
+        <div id="profileTabApprovals" class="hidden space-y-3">
           <div id="adminApprovalsList" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
         </div>
       </div>
@@ -714,6 +698,8 @@
     const STORE_FOLDERS = 'folders';
     const LS_ADMIN_APPS = 'atextr4_admin_applications';
     const LS_REGISTERED_USERS = 'atextr4_registered_users';
+    const LS_TEST_HISTORY = 'atextr4_test_history_v1';
+    const SECRET_REGISTRATION_PASS = 'kutyafasz13';
 
     const ALLOWED_UPLOAD_EXTENSIONS = [
       'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv',
@@ -791,6 +777,9 @@
       banks: [],
       applications: [],
       registeredUsers: [],
+      testHistory: [],
+      selectedHistorySubject: '__ALL__',
+      activeTestSubjectName: '',
       editingSubjectId: null,
       previewObjectUrl: null,
       practiceTest: {
@@ -803,9 +792,33 @@
       }
     };
 
-    function isValidUnivetEmail(email = '') {
-      const clean = email.trim().toLowerCase();
-      return clean.endsWith('@student.univet.hu') && /^[^\s@]+@student\.univet\.hu$/i.test(clean);
+    function isValidNeptunCode(code = '') {
+      return /^[A-Za-z0-9]{6}$/.test(code.trim());
+    }
+
+    function loadTestHistory() {
+      try {
+        const raw = localStorage.getItem(LS_TEST_HISTORY);
+        state.testHistory = raw ? JSON.parse(raw) : [];
+      } catch {
+        state.testHistory = [];
+      }
+      if (!Array.isArray(state.testHistory) || state.testHistory.length === 0) {
+        const now = Date.now();
+        state.testHistory = [
+          { id: 'th-1', subjectName: 'Gyógyszertan és méregtan', testTitle: '1. teszt - segédanyaggal', correct: 34.5, total: 40, percent: 86.25, timestamp: now - 5 * 86400000 },
+          { id: 'th-2', subjectName: 'Gyógyszertan és méregtan', testTitle: '2. teszt - önálló', correct: 27.42, total: 40, percent: 68.54, timestamp: now - 4 * 86400000 },
+          { id: 'th-3', subjectName: 'Gyógyszertan és méregtan', testTitle: '3. teszt - célzott', correct: 15.67, total: 20, percent: 78.33, timestamp: now - 2 * 86400000 },
+          { id: 'th-4', subjectName: 'Gyógyszertan és méregtan', testTitle: '4. teszt - teljes témakör', correct: 31, total: 40, percent: 77.5, timestamp: now - 86400000 },
+          { id: 'th-5', subjectName: 'Anatómia és szövettan I.', testTitle: '1. teszt - mozgásszervrendszer', correct: 14, total: 20, percent: 70.0, timestamp: now - 3 * 86400000 },
+          { id: 'th-6', subjectName: 'Anatómia és szövettan I.', testTitle: '2. teszt - kollokviumi gyakorló', correct: 17, total: 20, percent: 85.0, timestamp: now - 1 * 86400000 }
+        ];
+        localStorage.setItem(LS_TEST_HISTORY, JSON.stringify(state.testHistory));
+      }
+    }
+
+    function saveTestHistory() {
+      localStorage.setItem(LS_TEST_HISTORY, JSON.stringify(state.testHistory));
     }
 
     function generateId(prefix = 'id') {
@@ -1034,40 +1047,181 @@
     }
 
     function updateAdminUIState() {
-      const userBadge = document.getElementById('userEmailBadge');
-      const roleBadge = document.getElementById('roleBadge');
-      const adminBtnLabel = document.getElementById('adminBtnLabel');
+      const neptunBadge = document.getElementById('userNeptunBadge');
+      const profileBtnLabel = document.getElementById('profileBtnLabel');
       const alreadyBox = document.getElementById('adminAlreadyActiveBox');
-      const adminLoginForm = document.getElementById('adminLoginForm');
       const approvalsTabBtn = document.getElementById('adminApprovalsTabBtn');
+      const roleStatusText = document.getElementById('profileRoleStatusText');
+      const neptunStatusText = document.getElementById('profileNeptunStatusText');
+      const subtitleText = document.getElementById('profileSubtitleText');
 
-      if (state.authMethod === 'secret') {
-        userBadge.textContent = 'Titkos kód (kutyafasz13)';
-        userBadge.classList.remove('hidden');
-      } else if (state.currentUserEmail) {
-        userBadge.textContent = state.currentUserEmail;
-        userBadge.classList.remove('hidden');
+      if (state.currentUserEmail) {
+        neptunBadge.textContent = `NEPTUN: ${state.currentUserEmail}`;
+        neptunBadge.classList.remove('hidden');
+        neptunStatusText.textContent = `NEPTUN kód: ${state.currentUserEmail}`;
       } else {
-        userBadge.classList.add('hidden');
+        neptunBadge.classList.add('hidden');
+        neptunStatusText.textContent = 'NEPTUN kód: Vendég / Titkos kód';
       }
 
       if (state.isAdmin) {
-        roleBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span> Admin mód`;
-        roleBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40';
-        adminBtnLabel.textContent = 'Admin panel';
+        profileBtnLabel.textContent = 'Profil (Admin)';
+        roleStatusText.textContent = `Admin mód (${state.adminLabel})`;
+        subtitleText.textContent = 'Admin mód • Hallgatói profil & Tanulási előzmények';
         alreadyBox.classList.remove('hidden');
-        document.getElementById('activeAdminNameText').textContent = `Bejelentkezve: ${state.adminLabel}`;
-        adminLoginForm.classList.add('hidden');
         approvalsTabBtn.classList.remove('hidden');
       } else {
-        roleBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Hallgatói nézet`;
-        roleBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-900/90 text-rose-100 border border-rose-700/70';
-        adminBtnLabel.textContent = 'Admin / Jelentkezés';
+        profileBtnLabel.textContent = 'Profil';
+        roleStatusText.textContent = 'Hallgatói nézet';
+        subtitleText.textContent = 'Hallgatói nézet • Admin jelentkezés & Tanulási előzmények';
         alreadyBox.classList.add('hidden');
-        adminLoginForm.classList.remove('hidden');
         approvalsTabBtn.classList.add('hidden');
       }
       updateStatsAndBadges();
+    }
+
+    function switchProfileModalTab(tabKey) {
+      document.getElementById('profileTabOverview').classList.toggle('hidden', tabKey !== 'overview');
+      document.getElementById('profileTabHistory').classList.toggle('hidden', tabKey !== 'history');
+      document.getElementById('profileTabApprovals').classList.toggle('hidden', tabKey !== 'approvals');
+      document.querySelectorAll('.profile-tab-btn').forEach(btn => {
+        const active = btn.dataset.profileTab === tabKey;
+        btn.classList.toggle('border-rose-900', active);
+        btn.classList.toggle('text-rose-950', active);
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+      if (tabKey === 'history') {
+        populateHistorySubjectDropdown();
+        renderLearningHistory();
+      }
+    }
+
+    function populateHistorySubjectDropdown() {
+      const sel = document.getElementById('historySubjectSelect');
+      if (!sel) return;
+      const subjectNames = new Set();
+      state.subjects.forEach(s => { if (s.name) subjectNames.add(s.name); });
+      state.testHistory.forEach(h => { if (h.subjectName) subjectNames.add(h.subjectName); });
+
+      const prev = state.selectedHistorySubject || '__ALL__';
+      let html = `<option value="__ALL__">Összes tantárgy</option>`;
+      Array.from(subjectNames).sort((a, b) => a.localeCompare(b, 'hu')).forEach(name => {
+        html += `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`;
+      });
+      sel.innerHTML = html;
+      sel.value = Array.from(sel.options).some(o => o.value === prev) ? prev : '__ALL__';
+      state.selectedHistorySubject = sel.value;
+    }
+
+    function renderLearningHistory() {
+      loadTestHistory();
+      const area = document.getElementById('historyContentArea');
+      if (!area) return;
+
+      const chosenSubject = state.selectedHistorySubject || '__ALL__';
+      const filtered = chosenSubject === '__ALL__'
+        ? state.testHistory.slice()
+        : state.testHistory.filter(item => item.subjectName === chosenSubject);
+
+      if (!filtered.length) {
+        area.innerHTML = `
+          <div class="p-8 rounded-2xl bg-stone-950 text-stone-200 border border-stone-800 text-center space-y-2">
+            <p class="text-sm font-bold text-amber-300">Még nincs rögzített teszt ehhez a tantárgyhoz</p>
+            <p class="text-xs text-stone-400">Indíts egy Próbatesztet és fejezd be, hogy megjelenjen a fejlődésed!</p>
+          </div>`;
+        return;
+      }
+
+      const lastThree = filtered.slice(-3);
+      const weightedAvg = lastThree.reduce((acc, r) => acc + Number(r.percent || 0), 0) / lastThree.length;
+      const headingSubject = chosenSubject === '__ALL__' ? 'összes tantárgyból' : `${chosenSubject} tantárgyból`;
+
+      const rowsHtml = filtered.map((rec, idx) => {
+        const pct = Math.max(0, Math.min(100, Number(rec.percent || 0)));
+        const barColor = pct >= 75 ? 'bg-emerald-500' : (pct >= 50 ? 'bg-amber-400' : 'bg-rose-500');
+        const label = rec.testTitle || `${idx + 1}. teszt`;
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-stone-100">
+              <span class="truncate">${escapeHtml(label)}${chosenSubject === '__ALL__' && rec.subjectName ? ` <span class="text-stone-400 font-normal">(${escapeHtml(rec.subjectName)})</span>` : ''}</span>
+              <span class="font-mono text-amber-300 shrink-0">${pct.toFixed(2)}%</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-stone-800 overflow-hidden border border-stone-700/70">
+              <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-stone-400 font-mono">
+              <span>${rec.correct} / ${rec.total} pont</span>
+              <span>${formatDate(rec.timestamp)}</span>
+            </div>
+          </div>`;
+      }).join('');
+
+      // SVG vonalgrafikon az általános vizsgakészültséghez (mint a képen)
+      const chartW = 540;
+      const chartH = 175;
+      const padL = 38;
+      const padR = 14;
+      const padT = 14;
+      const padB = 22;
+      const plotW = chartW - padL - padR;
+      const plotH = chartH - padT - padB;
+      const yFromPct = (p) => padT + plotH - (Math.max(0, Math.min(100, p)) / 100) * plotH;
+
+      const pts = filtered.map((r, i) => {
+        const x = filtered.length === 1
+          ? padL + plotW / 2
+          : padL + (i / (filtered.length - 1)) * plotW;
+        const y = yFromPct(Number(r.percent || 0));
+        return { x, y, pct: Number(r.percent || 0) };
+      });
+      const polylineStr = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const y75 = yFromPct(75);
+      const y50 = yFromPct(50);
+
+      area.innerHTML = `
+        <div class="p-5 sm:p-6 rounded-2xl bg-stone-950 text-stone-100 border border-stone-800 space-y-5 shadow-inner">
+          <div>
+            <h4 class="text-sm sm:text-base font-extrabold text-white tracking-tight">
+              Fejlődésed ${escapeHtml(headingSubject)}
+            </h4>
+            <p class="text-xs text-stone-400 mt-0.5">Teljesítmények a befejezett próbatesztek alapján</p>
+          </div>
+
+          <div class="space-y-4">
+            ${rowsHtml}
+          </div>
+
+          <div class="pt-4 border-t border-stone-800 flex flex-wrap items-baseline justify-between gap-2">
+            <span class="text-xs text-stone-300">Utolsó ${lastThree.length} teszt átlaga (${escapeHtml(chosenSubject === '__ALL__' ? 'összes' : chosenSubject)}):</span>
+            <span class="text-xl font-extrabold font-mono text-emerald-400">${weightedAvg.toFixed(2)}%</span>
+          </div>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-stone-950 text-stone-100 border border-stone-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <h5 class="text-xs sm:text-sm font-extrabold text-white">Általános vizsgakészültséged</h5>
+            <span class="text-[11px] text-stone-400 font-mono">75% cél • 50% küszöb</span>
+          </div>
+          <svg viewBox="0 0 ${chartW} ${chartH}" class="w-full h-auto overflow-visible">
+            <line x1="${padL}" y1="${yFromPct(100)}" x2="${chartW - padR}" y2="${yFromPct(100)}" stroke="#292524" stroke-width="1" />
+            <line x1="${padL}" y1="${y75}" x2="${chartW - padR}" y2="${y75}" stroke="#10b981" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
+            <line x1="${padL}" y1="${y50}" x2="${chartW - padR}" y2="${y50}" stroke="#f97316" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
+            <line x1="${padL}" y1="${yFromPct(0)}" x2="${chartW - padR}" y2="${yFromPct(0)}" stroke="#44403c" stroke-width="1" />
+
+            <text x="${padL - 6}" y="${yFromPct(100) + 4}" text-anchor="end" fill="#a8a29e" font-size="10" font-family="monospace">100%</text>
+            <text x="${padL - 6}" y="${y75 + 4}" text-anchor="end" fill="#34d399" font-size="10" font-family="monospace">75%</text>
+            <text x="${padL - 6}" y="${y50 + 4}" text-anchor="end" fill="#fb923c" font-size="10" font-family="monospace">50%</text>
+            <text x="${padL - 6}" y="${yFromPct(0) + 4}" text-anchor="end" fill="#a8a29e" font-size="10" font-family="monospace">0%</text>
+
+            <polyline fill="none" stroke="#60a5fa" stroke-width="2.2" points="${polylineStr}" />
+            ${pts.map((p, i) => `
+              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#93c5fd" stroke="#1e3a8a" stroke-width="1.5" />
+              <text x="${p.x.toFixed(1)}" y="${chartH - 4}" text-anchor="middle" fill="#a8a29e" font-size="10" font-family="monospace">#${i + 1}</text>
+            `).join('')}
+          </svg>
+        </div>`;
     }
 
     function renderYearsSidebar() {
@@ -2361,6 +2515,7 @@
       window.__atextr4Initialized = true;
       loadRegisteredUsers();
       loadApplications();
+      loadTestHistory();
 
       const tokenInput = document.getElementById('apiTokenInput');
       const aiKeyInput = document.getElementById('aiKeyInput');
@@ -2448,59 +2603,72 @@
         const inp = document.getElementById('secretPass');
         inp.type = inp.type === 'password' ? 'text' : 'password';
       };
-      document.getElementById('toggleLoginVis').onclick = () => {
-        const inp = document.getElementById('loginPass');
+      document.getElementById('toggleRegVis').onclick = () => {
+        const inp = document.getElementById('regPassword');
         inp.type = inp.type === 'password' ? 'text' : 'password';
       };
 
       loginForm.onsubmit = async (e) => {
         e.preventDefault();
-        const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-        const pass = document.getElementById('loginPass').value;
-        const user = state.registeredUsers.find(u => u.email === email && u.password === pass);
-        if (!user) {
-          document.getElementById('loginError').classList.remove('hidden');
-          return;
-        }
-        document.getElementById('loginError').classList.add('hidden');
-        await enterApp('account', email);
-      };
-
-      registerForm.onsubmit = async (e) => {
-        e.preventDefault();
-        const name = document.getElementById('regName').value.trim();
-        const year = Number(document.getElementById('regYear').value);
-        const email = document.getElementById('regEmail').value.trim().toLowerCase();
-        const password = document.getElementById('regPassword').value;
-        const errBox = document.getElementById('registerError');
-        const errText = document.getElementById('registerErrorText');
-
-        if (!isValidUnivetEmail(email)) {
-          errText.textContent = 'Csak @student.univet.hu e-mail címmel regisztrálhatsz.';
+        const neptun = document.getElementById('loginNeptun').value.trim().toUpperCase();
+        const errBox = document.getElementById('loginError');
+        const errText = document.getElementById('loginErrorText');
+        if (!isValidNeptunCode(neptun)) {
+          errText.textContent = 'Adj meg egy érvényes 6 karakteres NEPTUN kódot!';
           errBox.classList.remove('hidden');
           return;
         }
-        if (state.registeredUsers.some(u => u.email === email)) {
-          errText.textContent = 'Ezzel az e-mail címmel már létezik fiók.';
+        const user = state.registeredUsers.find(u => (u.neptun || u.email || '').toUpperCase() === neptun);
+        if (!user) {
+          errText.textContent = 'Ez a NEPTUN kód még nincs beregisztrálva! Válaszd a Regisztráció fület.';
           errBox.classList.remove('hidden');
           return;
         }
         errBox.classList.add('hidden');
-        state.registeredUsers.push({ name, year, email, password, createdAt: Date.now() });
-        saveRegisteredUsers();
-        showToast('Sikeres regisztráció!', 'success');
-        await enterApp('account', email);
+        await enterApp('account', neptun);
       };
 
-      document.getElementById('logoutBtn').onclick = () => {
-        document.getElementById('appShell').classList.add('hidden');
-        document.getElementById('authScreen').classList.remove('hidden');
+      registerForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const neptun = document.getElementById('regNeptun').value.trim().toUpperCase();
+        const password = document.getElementById('regPassword').value;
+        const errBox = document.getElementById('registerError');
+        const errText = document.getElementById('registerErrorText');
+
+        if (!isValidNeptunCode(neptun)) {
+          errText.textContent = 'A NEPTUN kódnak 6 alfanumerikus karakterből kell állnia (pl. ABC123).';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        if (password !== SECRET_REGISTRATION_PASS) {
+          errText.textContent = 'Jelszónak a titkos kódot (kutyafasz13) kell megadni!';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        if (state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
+          errText.textContent = 'Ez a NEPTUN kód már beregisztrált — lépj be a Bejelentkezés fülön!';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        errBox.classList.add('hidden');
+        state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
+        saveRegisteredUsers();
+        showToast(`Sikeres regisztráció (${neptun})!`, 'success');
+        await enterApp('account', neptun);
       };
 
       document.getElementById('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderAll(); };
-      document.getElementById('adminModalTriggerBtn').onclick = () => { renderAdminModalLists(); document.getElementById('adminModal').classList.remove('hidden'); };
-      document.getElementById('adminModalClose').onclick = () => document.getElementById('adminModal').classList.add('hidden');
-      document.querySelectorAll('.admin-tab-btn').forEach(btn => { btn.onclick = () => switchAdminModalTab(btn.dataset.adminTab); });
+      document.getElementById('profileModalTriggerBtn').onclick = () => {
+        renderAdminModalLists();
+        switchProfileModalTab('overview');
+        document.getElementById('profileModal').classList.remove('hidden');
+      };
+      document.getElementById('profileModalClose').onclick = () => document.getElementById('profileModal').classList.add('hidden');
+      document.querySelectorAll('.profile-tab-btn').forEach(btn => { btn.onclick = () => switchProfileModalTab(btn.dataset.profileTab); });
+      document.getElementById('historySubjectSelect').onchange = (e) => {
+        state.selectedHistorySubject = e.target.value;
+        renderLearningHistory();
+      };
 
       document.getElementById('adminLoginForm').onsubmit = (e) => {
         e.preventDefault();
@@ -2702,7 +2870,21 @@
                 ${q.explanation ? `<p class="text-slate-600"><strong>Magyarázat:</strong> ${escapeHtml(q.explanation)}</p>` : ''}
               </div>`;
             }).join('');
-            const pct = Math.round((correct / Math.max(1, qs.length)) * 100);
+            const pct = Number(((correct / Math.max(1, qs.length)) * 100).toFixed(2));
+            const activeSubj = state.selectedSubjectId ? state.subjects.find(s => s.id === state.selectedSubjectId) : null;
+            const subjName = activeSubj ? activeSubj.name : (state.subjects.find(s => s.year === state.selectedYear && s.semester === state.selectedSemester)?.name || 'Általános vizsgakészültség');
+            loadTestHistory();
+            const subjCount = state.testHistory.filter(h => h.subjectName === subjName).length + 1;
+            state.testHistory.push({
+              id: generateId('th'),
+              subjectName: subjName,
+              testTitle: `${subjCount}. teszt - ${level === 'exam' ? 'szigorlat / államvizsga' : 'kollokvium'}`,
+              correct,
+              total: qs.length,
+              percent: pct,
+              timestamp: Date.now()
+            });
+            saveTestHistory();
             document.getElementById('ptScorePercent').textContent = `${pct}%`;
             document.getElementById('ptScoreSummary').textContent = `${correct} / ${qs.length} helyes válasz`;
             document.getElementById('ptBreakdownList').innerHTML = html;
