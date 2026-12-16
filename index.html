@@ -131,8 +131,8 @@
         placeholder="Backend proxy URL (pl. https://.../api)"
         class="px-2.5 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white w-56 max-w-full outline-none focus:border-amber-400" />
       <select id="aiProviderSelect" class="px-2.5 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white outline-none focus:border-amber-400">
-        <option value="gemini" selected>Gemini (Proxy által kezelt)</option>
-        <option value="openai">OpenAI / ChatGPT (Proxy által kezelt)</option>
+        <option value="gemini" selected>Gemini (Proxy / Közvetlen API)</option>
+        <option value="openai">OpenAI / ChatGPT (Proxy / Közvetlen API)</option>
         <option value="auto">Auto (Backend proxy)</option>
         <option value="local">Helyi intelligens generátor (kulcs nélkül)</option>
       </select>
@@ -2364,7 +2364,22 @@
       return { cards, allStatements, allDetails, allConcepts };
     }
 
+    function parseJsonQuestionsPayload(rawText = '') {
+      const cleaned = String(rawText || '')
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
+      const parsed = JSON.parse(cleaned);
+      if (Array.isArray(parsed)) return parsed;
+      return Array.isArray(parsed?.questions) ? parsed.questions : [];
+    }
+
     async function callDirectProviderApi(provider, apiKey, docs, count, level) {
+      const cleanKey = String(apiKey || '').trim();
+      if (!cleanKey) {
+        throw new Error('Hiányzik az API kulcs.');
+      }
+
       const prompt = [
         `Készíts ${count} darab magyar nyelvű, állatorvostudományi ${level === 'exam' ? 'szigorlati / államvizsga szintű klinikai' : 'kollokviumi / beugró szintű'} feleletválasztós tesztkérdést kizárólag az alábbi dokumentumok alapján.`,
         'Minden kérdéshez pontosan 4 válaszlehetőséget adj, és pontosan 1 legyen helyes.',
@@ -2379,7 +2394,7 @@
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`
+            'Authorization': `Bearer ${cleanKey}`
           },
           body: JSON.stringify({
             model: 'gpt-4o-mini',
@@ -2391,39 +2406,56 @@
             ]
           })
         });
-        if (!res.ok) throw new Error(`OpenAI API hiba (${res.status})`);
-        const data = await res.json();
-        const content = data?.choices?.[0]?.message?.content || '{}';
-        const parsed = JSON.parse(content);
-        return Array.isArray(parsed.questions) ? parsed.questions : [];
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `OpenAI API hiba (${res.status})`);
+        }
+        return parseJsonQuestionsPayload(data?.choices?.[0]?.message?.content || '{}');
       }
 
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.3,
-            responseMimeType: 'application/json'
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      let lastErr = null;
+      for (const model of models) {
+        try {
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+          const res = await fetch(geminiUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': cleanKey
+            },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.3,
+                responseMimeType: 'application/json'
+              }
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data?.error?.message || `Gemini API hiba (${res.status})`);
           }
-        })
-      });
-      if (!res.ok) throw new Error(`Gemini API hiba (${res.status})`);
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
-      const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      const parsed = JSON.parse(cleanedJson);
-      return Array.isArray(parsed.questions) ? parsed.questions : [];
+          const rawText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
+          const questions = parseJsonQuestionsPayload(rawText);
+          if (questions.length > 0) return questions;
+          lastErr = new Error('A Gemini üres kérdéslistát adott vissza.');
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('Ismeretlen Gemini API hiba.');
     }
 
     async function generateQuestionsWithAI(docs, count, level) {
-      const selectedProvider = getAiProvider();
+      const liveSelectVal = document.getElementById('aiProviderSelect')?.value;
+      const selectedProvider = liveSelectVal || getAiProvider();
       const fallbackSource = docs.map(d => d.fileName).join(', ');
       const proxyBase = getProxyBase();
+      let fallbackReason = '';
 
       if (selectedProvider !== 'local') {
+        let proxySucceeded = false;
         try {
           const res = await fetch(`${proxyBase}/api/generate`, {
             method: 'POST',
@@ -2440,21 +2472,40 @@
             const rawList = Array.isArray(data.questions) ? data.questions : [];
             const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
             if (qs.length > 0) {
+              proxySucceeded = true;
               return { questions: qs, engine: data.engine || `Proxy (${selectedProvider})` };
             }
+          } else {
+            fallbackReason = `Proxy válasz: ${res.status}`;
           }
-        } catch {}
+        } catch (err) {
+          fallbackReason = `Proxy nem érhető el (${err.message})`;
+        }
 
-        const storedKey = getStoredClientApiKey();
-        if (storedKey) {
+        const liveKeyInput = (document.getElementById('aiKeyInput')?.value || '').trim();
+        const activeKey = liveKeyInput || getStoredClientApiKey();
+        if (liveKeyInput && !getStoredClientApiKey()) {
+          setStoredClientApiKey(liveKeyInput);
+        }
+
+        if (activeKey) {
           try {
             const directProvider = selectedProvider === 'openai' ? 'openai' : 'gemini';
-            const rawList = await callDirectProviderApi(directProvider, storedKey, docs, count, level);
+            const rawList = await callDirectProviderApi(directProvider, activeKey, docs, count, level);
             const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
             if (qs.length > 0) {
-              return { questions: qs, engine: `${directProvider === 'openai' ? 'OpenAI' : 'Gemini'} (mentett kulcs)` };
+              return { questions: qs, engine: `${directProvider === 'openai' ? 'OpenAI' : 'Gemini'} API` };
             }
-          } catch {}
+            fallbackReason = 'Az AI válasza nem tartalmazott érvényes kérdéseket.';
+          } catch (err) {
+            fallbackReason = err.message || 'Közvetlen API hívás sikertelen';
+          }
+        } else if (!proxySucceeded) {
+          fallbackReason = 'Nincs beállított vagy mentett API kulcs.';
+        }
+
+        if (fallbackReason) {
+          showToast(`Gemini helyett helyi generátor futott: ${fallbackReason}`, 'info');
         }
       }
 
