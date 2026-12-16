@@ -2122,7 +2122,8 @@
       if (/question\s*\d+\s*answer/i.test(t)) return true;
       if (/melyik állítás felel meg a\(z\)/i.test(t)) return true;
       if (/^(mind2|mind 2|egyik sem|nem válaszoltál|n\/a|-)$/i.test(t)) return true;
-      if (t.endsWith('?') && t.length > 10) return true;
+      if (t.endsWith('?')) return true;
+      if (/\b(mennyi|melyik|miert|miért|hogyan|mikor|mit adsz|mivel kezeled|ki a)\b[^.?!]{0,40}\?$/i.test(t)) return true;
       if (qText && t.toLowerCase() === qText.toLowerCase()) return true;
       return false;
     }
@@ -2247,38 +2248,54 @@
         const stmts = splitClinicalStatements(d.text);
         for (const st of stmts) {
           const shortStmt = st.length > 195 ? st.slice(0, 192).trim() + '...' : st;
+          if (isBadOptionText(shortStmt)) continue;
           allStatements.push(shortStmt);
           const parsed = extractConceptAndFact(shortStmt);
-          if (parsed.detail.length >= 10) allDetails.push(parsed.detail);
-          if (parsed.concept.length >= 3) allConcepts.push(parsed.concept);
+          if (parsed.detail.length >= 10 && !isBadOptionText(parsed.detail)) allDetails.push(parsed.detail);
+          if (parsed.concept.length >= 3 && !isBadOptionText(parsed.concept)) allConcepts.push(parsed.concept);
         }
       }
 
       for (const d of docs) {
-        const stmts = splitClinicalStatements(d.text);
-        for (let i = 0; i < stmts.length; i++) {
-          const st = stmts[i].length > 195 ? stmts[i].slice(0, 192).trim() + '...' : stmts[i];
-          const qMatch = st.match(/^([^?]{8,175}\?)\s*(.*)$/);
+        const rawLines = String(d.text || '')
+          .split(/\r?\n+/)
+          .map(l => l.replace(/^(?:\d+[.)]|[-•*▪▸►]+)\s*/, '').trim())
+          .filter(l => l.length >= 6 && !isXmlNoiseText(l));
+
+        for (let i = 0; i < rawLines.length; i++) {
+          const line = rawLines[i];
+          const shortLine = line.length > 195 ? line.slice(0, 192).trim() + '...' : line;
+
+          const qMatch = line.match(/^([^?]{6,180}\?)\s*(.*)$/);
           if (qMatch) {
             const qStr = qMatch[1].trim();
-            const rest = qMatch[2].trim();
-            const parsedAns = rest ? extractConceptAndFact(rest) : null;
-            const ansText = parsedAns ? parsedAns.full : (allDetails[i % Math.max(1, allDetails.length)] || st);
-            cards.push({
-              question: qStr,
-              options: [ansText],
-              answer: ansText,
-              explanation: `Szakmai hivatkozás (${d.fileName}): ${ansText}`,
-              source: d.fileName
-            });
+            let ansCandidate = (qMatch[2] || '').trim();
+            if (!ansCandidate && i + 1 < rawLines.length && !isBadOptionText(rawLines[i + 1], qStr)) {
+              ansCandidate = rawLines[i + 1];
+            }
+            const cleanAns = ansCandidate && !isBadOptionText(ansCandidate, qStr)
+              ? (ansCandidate.length > 195 ? ansCandidate.slice(0, 192).trim() + '...' : ansCandidate)
+              : null;
+
+            if (cleanAns) {
+              cards.push({
+                question: qStr,
+                options: [cleanAns],
+                answer: cleanAns,
+                explanation: `Forrás (${d.fileName}): ${cleanAns}.`,
+                source: d.fileName
+              });
+            }
             continue;
           }
 
-          const { concept, detail, full } = extractConceptAndFact(st);
-          const isClinical = level === 'exam';
-          const modeIdx = i % 3;
+          if (isBadOptionText(shortLine)) continue;
 
-          if (modeIdx === 0 && concept.length >= 3 && detail.length >= 12) {
+          const { concept, detail, full } = extractConceptAndFact(shortLine);
+          const isClinical = level === 'exam';
+          const modeIdx = i % 2;
+
+          if (modeIdx === 0 && concept.length >= 3 && detail.length >= 12 && !isBadOptionText(detail, '')) {
             const stem = isClinical
               ? `Melyik állítás jellemzi pontosan a(z) „${concept}” alkalmazását és hatását a klinikai gyakorlatban?`
               : `Melyik állítás igaz a(z) „${concept}” témakörére a tananyag alapján?`;
@@ -2287,17 +2304,6 @@
               options: [detail],
               answer: detail,
               explanation: `A(z) ${d.fileName} tananyag alapján: ${full}.`,
-              source: d.fileName
-            });
-          } else if (modeIdx === 1 && concept.length >= 3) {
-            const stem = isClinical
-              ? `Melyik hatóanyagra vagy szakkifejezésre vonatkozik az alábbi klinikai/farmakológiai jellemző: „${detail.slice(0, 145)}”?`
-              : `Melyik fogalomhoz vagy hatóanyaghoz kapcsolódik az alábbi megállapítás: „${detail.slice(0, 145)}”?`;
-            cards.push({
-              question: stem,
-              options: [concept],
-              answer: concept,
-              explanation: `Kapcsolódó megállapítás (${d.fileName}): ${full}.`,
               source: d.fileName
             });
           } else {
