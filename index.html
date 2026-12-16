@@ -48,13 +48,13 @@
     <div class="flex flex-wrap items-center gap-2">
       <span class="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 font-bold">AI / API</span>
       <select id="aiProviderSelect" class="px-2.5 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white outline-none focus:border-amber-400">
-        <option value="openai" selected>ChatGPT / OpenAI API (állatorvosi vizsgagenerátor)</option>
-        <option value="gemini">Gemini API (állatorvosi vizsgagenerátor)</option>
+        <option value="gemini" selected>Gemini API (állatorvosi vizsgagenerátor — AIza... / AQ...)</option>
+        <option value="openai">ChatGPT / OpenAI API (állatorvosi vizsgagenerátor)</option>
         <option value="auto">Auto (Backend proxy / Gemini / OpenAI)</option>
         <option value="local">Helyi intelligens generátor (kulcs nélkül)</option>
       </select>
       <input id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" data-lpignore="true"
-        placeholder="Gemini (AIza...) vagy OpenAI (sk-...) kulcs"
+        placeholder="Gemini (AIza... / AQ...) vagy OpenAI (sk-...) kulcs"
         class="px-3 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white w-60 max-w-full outline-none focus:border-amber-400" />
       <button id="saveAiKeyBtn" type="button"
         class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
@@ -584,7 +584,7 @@
       <div class="px-6 py-4 bg-rose-950 text-white flex items-center justify-between gap-3">
         <div>
           <h3 class="text-base sm:text-lg font-extrabold text-amber-300">📝 Állatorvosi vizsgaszintű próbateszt</h3>
-          <p id="ptSubtitle" class="text-xs text-rose-200/80">ChatGPT (OpenAI) által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból</p>
+          <p id="ptSubtitle" class="text-xs text-rose-200/80">Gemini (AIza... / AQ...) / ChatGPT által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból</p>
         </div>
         <div class="flex items-center gap-3">
           <span id="ptModeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[11px] font-bold">AI: Auto</span>
@@ -728,7 +728,7 @@
       return sessionStorage.getItem('atextr4_ai_key') || '';
     }
     function getAiProvider() {
-      return sessionStorage.getItem('atextr4_ai_provider') || 'openai';
+      return sessionStorage.getItem('atextr4_ai_provider') || 'gemini';
     }
 
     async function createFolder(name) {
@@ -1631,7 +1631,7 @@
       const isZipLike = isDocx || /\.(xlsx|pptx|zip)$/i.test(lower);
 
       // 1. Ha van Gemini kulcs és PDF/kép, az AI közvetlenül beolvassa a fájlt
-      if ((provider === 'gemini' || provider === 'auto') && key && key.startsWith('AIza') && (isPdf || isImage) && rec.blob.size <= 15 * 1024 * 1024) {
+      if ((provider === 'gemini' || provider === 'auto') && key && (key.startsWith('AIza') || key.startsWith('AQ.')) && (isPdf || isImage) && rec.blob.size <= 15 * 1024 * 1024) {
         try {
           const b64 = await blobToBase64(rec.blob);
           const mime = isPdf ? 'application/pdf' : (rec.mimeType || 'image/jpeg');
@@ -2137,11 +2137,21 @@
       }
 
       if (effectiveProvider === 'gemini') {
-        if (!rawKey) throw new Error('Add meg a Gemini API kulcsot (AIza...) a felső sávban, majd kattints az "AI kulcs mentése" gombra.');
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
+        if (!rawKey || (!rawKey.startsWith('AIza') && !rawKey.startsWith('AQ.'))) {
+          throw new Error('A Gemini módhoz érvényes Google AI Studio API kulcs (AIza... vagy AQ....) szükséges. Írd be a felső sávban és kattints az "AI kulcs mentése" gombra.');
+        }
+        const isAqKey = rawKey.startsWith('AQ.');
+        const url = isAqKey
+          ? 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
+          : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
+        const geminiHeaders = { 'Content-Type': 'application/json' };
+        if (rawKey.startsWith('AQ.')) {
+          geminiHeaders['Authorization'] = `Bearer ${rawKey}`;
+          geminiHeaders['x-goog-api-key'] = rawKey;
+        }
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: geminiHeaders,
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
