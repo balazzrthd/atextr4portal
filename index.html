@@ -10,8 +10,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    * { box-sizing: border-box; }
+    .hidden { display: none !important; }
     body {
+      margin: 0;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f5f5f4;
+      color: #1e293b;
     }
     ::-webkit-scrollbar {
       width: 6px;
@@ -35,15 +40,92 @@
     .animate-shake {
       animation: shake 0.35s ease-in-out;
     }
-    .drop-active {
-      outline: 2px dashed #881337;
-      outline-offset: -6px;
-      background-color: rgba(136, 19, 55, 0.06);
+    /* Biztos layout-tartalék arra az esetre, ha a Tailwind CDN lassú vagy blokkolt */
+    #authScreen {
+      position: relative;
+      z-index: 20;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #4c0519 0%, #1c1917 50%, #451a03 100%);
+      padding: 16px;
     }
+    #authCard {
+      position: relative;
+      z-index: 25;
+      width: 100%;
+      max-width: 448px;
+      background: rgba(255, 255, 255, 0.97);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+    }
+    .auth-tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 4px;
+      border-radius: 16px;
+      background: #f5f5f4;
+      border: 1px solid #e7e5e4;
+      margin-bottom: 20px;
+    }
+    .auth-tab-btn {
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      background: transparent;
+      color: #475569;
+    }
+    .auth-tab-btn.is-active {
+      background: #4c0519;
+      color: #fcd34d;
+    }
+    .auth-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .auth-submit-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(to right, #881337, #9f1239);
+      color: #fef3c7;
+    }
+    .auth-submit-amber {
+      background: #fbbf24;
+      color: #4c0519;
+    }
+    .auth-error-box {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .space-y-4 > * + * { margin-top: 16px; }
+    .space-y-3\.5 > * + * { margin-top: 14px; }
+    .space-y-3 > * + * { margin-top: 12px; }
+    .space-y-2\.5 > * + * { margin-top: 10px; }
   </style>
 </head>
 <body class="bg-stone-100 text-slate-800 antialiased selection:bg-rose-900 selection:text-amber-100">
-  <!-- Felső API & AI kulcssáv (csak GXOP3P számára látható — kulcs szerveroldalon/proxyban tárolva) -->
+  <!-- Felső API & AI kulcssáv (csak GXOP3P számára látható) -->
   <div id="api-auth-bar" class="hidden bg-stone-900 text-stone-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b border-amber-500/20">
     <div class="flex flex-wrap items-center gap-2">
       <span class="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 font-bold">AI / PROXY</span>
@@ -83,106 +165,108 @@
   <!-- ==================== 1. BELÉPŐKAPU (3 FÜL) ==================== -->
   <div id="authScreen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-rose-950 via-stone-900 to-amber-950 p-4">
     <div id="authCard" class="w-full max-w-md bg-white/95 backdrop-blur rounded-3xl shadow-2xl border border-amber-200/40 p-6 sm:p-8">
-      <div class="flex flex-col items-center text-center mb-6">
-        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-900 to-rose-700 text-amber-300 flex items-center justify-center shadow-lg shadow-rose-950/40 border border-amber-400/30 mb-3">
-          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+      <div class="flex flex-col items-center text-center mb-6" style="display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px;">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-900 to-rose-700 text-amber-300 flex items-center justify-center shadow-lg shadow-rose-950/40 border border-amber-400/30 mb-3" style="width:60px;height:60px;border-radius:16px;background:#881337;color:#fcd34d;display:flex;align-items:center;justify-content:center;margin-bottom:10px;">
+          <svg class="w-9 h-9" style="width:32px;height:32px;" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
           </svg>
         </div>
-        <span class="px-3 py-1 rounded-full bg-amber-100 text-rose-950 text-xs font-extrabold tracking-wide border border-amber-300/70 mb-2">
+        <span class="px-3 py-1 rounded-full bg-amber-100 text-rose-950 text-xs font-extrabold tracking-wide border border-amber-300/70 mb-2" style="display:inline-block;padding:4px 12px;border-radius:9999px;background:#fef3c7;color:#4c0519;font-size:12px;font-weight:800;margin-bottom:8px;">
           www.atextr4.hu
         </span>
-        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Tanulói archívum 🤫</h1>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight" style="margin:0;font-size:24px;font-weight:800;color:#0f172a;">Tanulói archívum 🤫</h1>
       </div>
 
-      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-stone-100 border border-stone-200 mb-5">
-        <button type="button" id="authTabSecret" class="py-2.5 rounded-xl text-xs font-extrabold bg-rose-950 text-amber-300 shadow-xs transition cursor-pointer">
+      <div id="authTabsBar" role="tablist" class="auth-tabs-bar grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-stone-100 border border-stone-200 mb-5">
+        <button type="button" role="tab" id="authTabSecret" data-auth-tab="secret" class="auth-tab-btn is-active py-2.5 rounded-xl text-xs font-extrabold bg-rose-950 text-amber-300 shadow-xs transition cursor-pointer">
           Titkos kód
         </button>
-        <button type="button" id="authTabLogin" class="py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+        <button type="button" role="tab" id="authTabLogin" data-auth-tab="login" class="auth-tab-btn py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer">
           Bejelentkezés
         </button>
-        <button type="button" id="authTabRegister" class="py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+        <button type="button" role="tab" id="authTabRegister" data-auth-tab="register" class="auth-tab-btn py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer">
           Regisztráció
         </button>
       </div>
 
       <form id="secretForm" class="space-y-4">
         <div>
-          <label for="secretPass" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+          <label for="secretPass" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;">
             Titkos belépési kód
           </label>
-          <div class="relative">
+          <div class="relative" style="position:relative;">
             <input id="secretPass" type="password" autocomplete="off" placeholder="Add meg a titkos kódot..."
-              class="w-full px-4 py-3.5 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm pr-11" />
+              class="auth-input w-full px-4 py-3.5 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm pr-11" />
             <button type="button" id="toggleSecretVis" title="Kód mutatása/elrejtése"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
+              style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;">
+              <svg class="w-5 h-5" style="width:20px;height:20px;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
             </button>
           </div>
         </div>
-        <div id="secretError" class="hidden flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+        <div id="secretError" class="hidden auth-error-box flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
           <span>Hibás titkos kód! Próbáld újra.</span>
         </div>
         <button type="submit" id="secretSubmitBtn"
-          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 active:scale-[0.99] text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
+          class="auth-submit-btn w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 active:scale-[0.99] text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
           Belépés titkos kóddal
         </button>
       </form>
 
       <form id="loginForm" class="hidden space-y-4">
         <div>
-          <label for="loginNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+          <label for="loginNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;">
             NEPTUN kód
           </label>
-          <input id="loginNeptun" type="text" autocomplete="username" maxlength="10" placeholder="pl. ABC123"
-            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm uppercase font-mono tracking-wider" />
-          <p class="text-[11px] text-slate-400 mt-1">Add meg a NEPTUN kódodat a belépéshez.</p>
+          <input id="loginNeptun" type="text" autocomplete="username" maxlength="10" placeholder="pl. ABC123 vagy GXOP3P"
+            class="auth-input w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm uppercase font-mono tracking-wider" />
+          <p class="text-[11px] text-slate-400 mt-1" style="font-size:11px;color:#94a3b8;margin-top:6px;">Add meg a NEPTUN kódodat a belépéshez.</p>
         </div>
-        <div id="loginError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+        <div id="loginError" class="hidden auth-error-box px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
           <span id="loginErrorText">Adj meg egy érvényes NEPTUN kódot!</span>
         </div>
         <button type="submit" id="loginSubmitBtn"
-          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
+          class="auth-submit-btn w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
           Belépés NEPTUN kóddal
         </button>
       </form>
 
       <form id="registerForm" class="hidden space-y-3.5">
         <div>
-          <label for="regNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">NEPTUN kód *</label>
+          <label for="regNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;">NEPTUN kód *</label>
           <input id="regNeptun" type="text" maxlength="10" placeholder="pl. ABC123"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm uppercase font-mono tracking-wider" />
+            class="auth-input w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm uppercase font-mono tracking-wider" />
         </div>
         <div>
-          <label for="regPassword" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Jelszó (titkos kód) *</label>
-          <div class="relative">
+          <label for="regPassword" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;">Jelszó (titkos kód) *</label>
+          <div class="relative" style="position:relative;">
             <input id="regPassword" type="password" autocomplete="new-password" placeholder="Add meg a titkos kódot..."
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm pr-11" />
+              class="auth-input w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm pr-11" />
             <button type="button" id="toggleRegVis" title="Jelszó mutatása/elrejtése"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
+              style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;">
+              <svg class="w-5 h-5" style="width:20px;height:20px;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
             </button>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Jelszónak a titkos kódot (<code class="font-semibold text-rose-900">kutyafasz13</code>) kell megadni.</p>
+          <p class="text-[11px] text-slate-400 mt-1" style="font-size:11px;color:#94a3b8;margin-top:6px;">Jelszónak a titkos kódot (<code class="font-semibold text-rose-900">kutyafasz13</code>) kell megadni.</p>
         </div>
-        <div id="registerError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+        <div id="registerError" class="hidden auth-error-box px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
           <span id="registerErrorText">Hibás regisztrációs adat.</span>
         </div>
         <button type="submit" id="registerSubmitBtn"
-          class="w-full py-3.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 font-extrabold text-sm shadow-md transition cursor-pointer">
+          class="auth-submit-btn auth-submit-amber w-full py-3.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-rose-950 font-extrabold text-sm shadow-md transition cursor-pointer">
           Regisztráció és belépés
         </button>
       </form>
 
-      <div class="mt-6 pt-4 border-t border-slate-200/80 text-center">
-        <p class="text-[11px] text-slate-400">www.atextr4.hu • Állatorvostudományi hallgatói archívum</p>
+      <div class="mt-6 pt-4 border-t border-slate-200/80 text-center" style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;">
+        <p class="text-[11px] text-slate-400" style="margin:0;font-size:11px;color:#94a3b8;">www.atextr4.hu • Állatorvostudományi hallgatói archívum</p>
       </div>
     </div>
   </div>
@@ -688,7 +772,7 @@
   </div>
 
   <script>
-    const DEFAULT_API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:8787' : 'https://atextr4-api.onrender.com';
+    const DEFAULT_API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:8787' : 'https://atextr4-api.onrender.com';
     const SITE_PASSWORD = 'kutyafasz13';
     const SECRET_REGISTRATION_PASS = SITE_PASSWORD;
     const MASTER_ADMIN_CODE = 'admin123';
@@ -856,7 +940,7 @@
       const statusBadge = document.getElementById('proxyKeyStatusBadge');
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 2000);
+        const timer = setTimeout(() => controller.abort(), 1500);
         const res = await fetch(`${cfg.proxyBase}/api/status`, { method: 'GET', signal: controller.signal });
         clearTimeout(timer);
         if (res.ok) {
@@ -1254,17 +1338,22 @@
     }
 
     function updateStatsAndBadges() {
-      document.getElementById('portalStatsText').textContent =
-        `${state.subjects.length} tantárgy • ${state.banks.length} fájl`;
+      const statsEl = document.getElementById('portalStatsText');
+      if (statsEl) {
+        statsEl.textContent = `${state.subjects.length} tantárgy • ${state.banks.length} fájl`;
+      }
 
       const pendingCount = state.applications.filter(a => a.status === 'pending').length;
-      document.getElementById('modalPendingCount').textContent = pendingCount;
+      const modalPendingEl = document.getElementById('modalPendingCount');
+      if (modalPendingEl) modalPendingEl.textContent = pendingCount;
       const badge = document.getElementById('pendingAppsBadge');
-      if (state.isAdmin && pendingCount > 0) {
-        badge.textContent = pendingCount;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
+      if (badge) {
+        if (state.isAdmin && pendingCount > 0) {
+          badge.textContent = pendingCount;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
       }
     }
 
@@ -1278,26 +1367,28 @@
       const subtitleText = document.getElementById('profileSubtitleText');
 
       if (state.currentUserEmail) {
-        neptunBadge.textContent = `NEPTUN: ${state.currentUserEmail}`;
-        neptunBadge.classList.remove('hidden');
-        neptunStatusText.textContent = `NEPTUN kód: ${state.currentUserEmail}`;
+        if (neptunBadge) {
+          neptunBadge.textContent = `NEPTUN: ${state.currentUserEmail}`;
+          neptunBadge.classList.remove('hidden');
+        }
+        if (neptunStatusText) neptunStatusText.textContent = `NEPTUN kód: ${state.currentUserEmail}`;
       } else {
-        neptunBadge.classList.add('hidden');
-        neptunStatusText.textContent = 'NEPTUN kód: Vendég / Titkos kód';
+        if (neptunBadge) neptunBadge.classList.add('hidden');
+        if (neptunStatusText) neptunStatusText.textContent = 'NEPTUN kód: Vendég / Titkos kód';
       }
 
       if (state.isAdmin) {
-        profileBtnLabel.textContent = 'Profil (Admin)';
-        roleStatusText.textContent = `Admin mód (${state.adminLabel})`;
-        subtitleText.textContent = 'Admin mód • Hallgatói profil & Tanulási előzmények';
-        alreadyBox.classList.remove('hidden');
-        approvalsTabBtn.classList.remove('hidden');
+        if (profileBtnLabel) profileBtnLabel.textContent = 'Profil (Admin)';
+        if (roleStatusText) roleStatusText.textContent = `Admin mód (${state.adminLabel})`;
+        if (subtitleText) subtitleText.textContent = 'Admin mód • Hallgatói profil & Tanulási előzmények';
+        if (alreadyBox) alreadyBox.classList.remove('hidden');
+        if (approvalsTabBtn) approvalsTabBtn.classList.remove('hidden');
       } else {
-        profileBtnLabel.textContent = 'Profil';
-        roleStatusText.textContent = 'Hallgatói nézet';
-        subtitleText.textContent = 'Hallgatói nézet • Admin jelentkezés & Tanulási előzmények';
-        alreadyBox.classList.add('hidden');
-        approvalsTabBtn.classList.add('hidden');
+        if (profileBtnLabel) profileBtnLabel.textContent = 'Profil';
+        if (roleStatusText) roleStatusText.textContent = 'Hallgatói nézet';
+        if (subtitleText) subtitleText.textContent = 'Hallgatói nézet • Admin jelentkezés & Tanulási előzmények';
+        if (alreadyBox) alreadyBox.classList.add('hidden');
+        if (approvalsTabBtn) approvalsTabBtn.classList.add('hidden');
       }
       applyRoleVisibilityRules();
       updateStatsAndBadges();
@@ -1448,6 +1539,7 @@
 
     function renderYearsSidebar() {
       const nav = document.getElementById('yearsNav');
+      if (!nav) return;
       nav.innerHTML = '';
       for (let year = 1; year <= 6; year++) {
         const isYearSelected = state.selectedYear === year;
@@ -1536,6 +1628,7 @@
     function renderBreadcrumbAndToolbar() {
       const bc = document.getElementById('breadcrumb');
       const toolbar = document.getElementById('adminToolbar');
+      if (!bc || !toolbar) return;
       bc.innerHTML = '';
       toolbar.innerHTML = '';
 
@@ -1604,6 +1697,7 @@
 
     function renderCenterContent() {
       const container = document.getElementById('centerContent');
+      if (!container) return;
       const q = state.searchQuery.trim().toLowerCase();
       const folderLabel = state.selectedFolder === 'materials' ? 'Tananyagok' : 'Kérdésbankok';
 
@@ -1708,7 +1802,7 @@
           bulkBar.querySelector('#deleteAllCurrentFilesBtn').onclick = async () => {
             if (!confirm(`Biztosan törlöd mind a(z) ${currentFiles.length} feltöltött dokumentumot ebből a mappából?`)) return;
             for (const f of currentFiles) {
-              await dbDelete(STORE_BANKS, f.id);
+              if (state.db) await dbDelete(STORE_BANKS, f.id);
               try { await deleteFileOnServer(f.id, f.fileName || f.title); } catch {}
             }
             await refreshData();
@@ -1740,14 +1834,12 @@
       return card;
     }
 
-    let currentPreviewId = null;
     async function previewBankFile(id) {
-      const rec = await dbGet(STORE_BANKS, id);
+      const rec = state.db ? await dbGet(STORE_BANKS, id) : null;
       if (!rec || !rec.blob) {
         showToast('A fájl tartalma nem érhető el helyben.', 'error');
         return;
       }
-      currentPreviewId = id;
       if (state.previewObjectUrl) {
         URL.revokeObjectURL(state.previewObjectUrl);
         state.previewObjectUrl = null;
@@ -1792,12 +1884,12 @@
         showToast('Csak admin törölhet feltöltött fájlokat.', 'error');
         return;
       }
-      const rec = state.banks.find(b => b.id === id) || await dbGet(STORE_BANKS, id);
+      const rec = state.banks.find(b => b.id === id) || (state.db ? await dbGet(STORE_BANKS, id) : null);
       const label = rec ? (rec.fileName || rec.title || id) : id;
       if (!confirm(`Biztosan törlöd ezt a feltöltött dokumentumot: ${label}?`)) return;
 
       try {
-        await dbDelete(STORE_BANKS, id);
+        if (state.db) await dbDelete(STORE_BANKS, id);
         state.banks = state.banks.filter(b => b.id !== id);
         try {
           await deleteFileOnServer(id, label);
@@ -1824,11 +1916,11 @@
       const filesToDelete = state.banks.filter(b => folderIdsToDelete.has(b.folderId ?? b.parentFolderId ?? null));
 
       for (const file of filesToDelete) {
-        await dbDelete(STORE_BANKS, file.id);
+        if (state.db) await dbDelete(STORE_BANKS, file.id);
         try { await deleteFileOnServer(file.id, file.fileName); } catch {}
       }
       for (const fId of folderIdsToDelete) {
-        await dbDelete(STORE_FOLDERS, fId);
+        if (state.db) await dbDelete(STORE_FOLDERS, fId);
       }
       if (state.selectedSubfolderId && folderIdsToDelete.has(state.selectedSubfolderId)) {
         state.selectedSubfolderId = fld?.parentFolderId || null;
@@ -1853,13 +1945,15 @@
           showToast(`Nem támogatott fájltípus: ${file.name}`, 'error');
           continue;
         }
-        await dbPut(STORE_BANKS, {
-          id: generateId('bank'), subjectId, folder,
-          folderId: folderId || null, parentFolderId: folderId || null,
-          title: file.name, fileName: file.name,
-          mimeType: file.type || 'application/octet-stream', size: file.size,
-          uploadedBy: state.adminLabel || 'Admin', updatedAt: Date.now(), blob: file
-        });
+        if (state.db) {
+          await dbPut(STORE_BANKS, {
+            id: generateId('bank'), subjectId, folder,
+            folderId: folderId || null, parentFolderId: folderId || null,
+            title: file.name, fileName: file.name,
+            mimeType: file.type || 'application/octet-stream', size: file.size,
+            uploadedBy: state.adminLabel || 'Admin', updatedAt: Date.now(), blob: file
+          });
+        }
         added++;
         if (isSuperAdminUser() && getAdminToken()) {
           try { await uploadFile(file); } catch (err) { showToast(`API feltöltési hiba: ${err.message}`, 'error'); }
@@ -1872,7 +1966,7 @@
     }
 
     async function downloadBankFile(id) {
-      const rec = await dbGet(STORE_BANKS, id);
+      const rec = state.db ? await dbGet(STORE_BANKS, id) : null;
       if (!rec || !rec.blob) return;
       const url = URL.createObjectURL(rec.blob);
       const a = document.createElement('a');
@@ -2471,6 +2565,187 @@
       loadApplications();
       loadTestHistory();
 
+      if (!state.subjects.length) {
+        state.subjects = getDefaultSubjects();
+      }
+
+      const authCard = document.getElementById('authCard');
+      const secretForm = document.getElementById('secretForm');
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const tabSecret = document.getElementById('authTabSecret');
+      const tabLogin = document.getElementById('authTabLogin');
+      const tabRegister = document.getElementById('authTabRegister');
+
+      const setAuthTab = (tab) => {
+        const targetTab = ['secret', 'login', 'register'].includes(tab) ? tab : 'secret';
+        if (secretForm) secretForm.classList.toggle('hidden', targetTab !== 'secret');
+        if (loginForm) loginForm.classList.toggle('hidden', targetTab !== 'login');
+        if (registerForm) registerForm.classList.toggle('hidden', targetTab !== 'register');
+
+        const secErr = document.getElementById('secretError');
+        const logErr = document.getElementById('loginError');
+        const regErr = document.getElementById('registerError');
+        if (secErr) secErr.classList.add('hidden');
+        if (logErr) logErr.classList.add('hidden');
+        if (regErr) regErr.classList.add('hidden');
+
+        const map = { secret: tabSecret, login: tabLogin, register: tabRegister };
+        [tabSecret, tabLogin, tabRegister].forEach(btn => {
+          if (!btn) return;
+          const active = btn === map[targetTab];
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.className = active
+            ? 'auth-tab-btn is-active py-2.5 rounded-xl text-xs font-extrabold bg-rose-950 text-amber-300 shadow-xs transition cursor-pointer'
+            : 'auth-tab-btn py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        });
+
+        if (targetTab === 'login') {
+          const inp = document.getElementById('loginNeptun');
+          if (inp) setTimeout(() => inp.focus(), 10);
+        } else if (targetTab === 'register') {
+          const inp = document.getElementById('regNeptun');
+          if (inp) setTimeout(() => inp.focus(), 10);
+        } else {
+          const inp = document.getElementById('secretPass');
+          if (inp) setTimeout(() => inp.focus(), 10);
+        }
+      };
+
+      // Delegált és közvetlen fülváltó kezelők (minden böngésző/előnézeti környezetben stabil)
+      document.addEventListener('click', (event) => {
+        const tabBtn = event.target.closest('[data-auth-tab]');
+        if (tabBtn) {
+          event.preventDefault();
+          event.stopPropagation();
+          setAuthTab(tabBtn.getAttribute('data-auth-tab'));
+        }
+      }, true);
+
+      if (tabSecret) tabSecret.addEventListener('click', (e) => { e.preventDefault(); setAuthTab('secret'); });
+      if (tabLogin) tabLogin.addEventListener('click', (e) => { e.preventDefault(); setAuthTab('login'); });
+      if (tabRegister) tabRegister.addEventListener('click', (e) => { e.preventDefault(); setAuthTab('register'); });
+
+      const enterApp = async (method, email = '') => {
+        state.authMethod = method;
+        state.currentUserEmail = (email || '').trim().toUpperCase();
+        if (state.currentUserEmail === SUPER_ADMIN_NEPTUN) {
+          state.isAdmin = true;
+          state.adminLabel = `Főadminisztrátor (${SUPER_ADMIN_NEPTUN})`;
+        } else if (method === 'secret') {
+          state.isAdmin = false;
+          state.adminLabel = '';
+        }
+        const authScreenEl = document.getElementById('authScreen');
+        const appShellEl = document.getElementById('appShell');
+        if (authScreenEl) authScreenEl.classList.add('hidden');
+        if (appShellEl) appShellEl.classList.remove('hidden');
+        try { updateAdminUIState(); } catch {}
+        try { renderAll(); } catch {}
+        try { refreshServerKeyStatus().catch(() => {}); } catch {}
+        try {
+          await refreshData();
+        } catch {
+          if (!state.subjects.length) state.subjects = getDefaultSubjects();
+          renderAll();
+        }
+      };
+
+      const handleSecretLogin = async (e) => {
+        if (e) e.preventDefault();
+        const inp = document.getElementById('secretPass');
+        const val = (inp?.value || '').trim();
+        if (val.toLowerCase() === SITE_PASSWORD.toLowerCase()) {
+          const secErr = document.getElementById('secretError');
+          if (secErr) secErr.classList.add('hidden');
+          await enterApp('secret', '');
+        } else {
+          const secErr = document.getElementById('secretError');
+          if (secErr) secErr.classList.remove('hidden');
+          if (authCard) {
+            authCard.classList.add('animate-shake');
+            setTimeout(() => authCard.classList.remove('animate-shake'), 360);
+          }
+        }
+      };
+
+      if (secretForm) secretForm.addEventListener('submit', handleSecretLogin);
+      const secretSubmitBtn = document.getElementById('secretSubmitBtn');
+      if (secretSubmitBtn) secretSubmitBtn.addEventListener('click', (e) => { e.preventDefault(); handleSecretLogin(e); });
+
+      const toggleSecretVis = document.getElementById('toggleSecretVis');
+      if (toggleSecretVis) {
+        toggleSecretVis.addEventListener('click', () => {
+          const inp = document.getElementById('secretPass');
+          if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+        });
+      }
+      const toggleRegVis = document.getElementById('toggleRegVis');
+      if (toggleRegVis) {
+        toggleRegVis.addEventListener('click', () => {
+          const inp = document.getElementById('regPassword');
+          if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+        });
+      }
+
+      const handleNeptunLogin = async (e) => {
+        if (e) e.preventDefault();
+        const neptunInp = document.getElementById('loginNeptun');
+        const neptun = (neptunInp?.value || '').trim().toUpperCase();
+        const errBox = document.getElementById('loginError');
+        const errText = document.getElementById('loginErrorText');
+        if (!isValidNeptunCode(neptun)) {
+          if (errText) errText.textContent = 'Adj meg egy érvényes NEPTUN kódot (pl. ABC123)!';
+          if (errBox) errBox.classList.remove('hidden');
+          if (authCard) {
+            authCard.classList.add('animate-shake');
+            setTimeout(() => authCard.classList.remove('animate-shake'), 360);
+          }
+          return;
+        }
+        if (errBox) errBox.classList.add('hidden');
+        if (!state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
+          state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
+          saveRegisteredUsers();
+        }
+        await enterApp('account', neptun);
+      };
+
+      if (loginForm) loginForm.addEventListener('submit', handleNeptunLogin);
+      const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+      if (loginSubmitBtn) loginSubmitBtn.addEventListener('click', (e) => { e.preventDefault(); handleNeptunLogin(e); });
+
+      const handleRegisterLogin = async (e) => {
+        if (e) e.preventDefault();
+        const neptun = (document.getElementById('regNeptun')?.value || '').trim().toUpperCase();
+        const password = document.getElementById('regPassword')?.value || '';
+        const errBox = document.getElementById('registerError');
+        const errText = document.getElementById('registerErrorText');
+
+        if (!isValidNeptunCode(neptun)) {
+          if (errText) errText.textContent = 'A NEPTUN kódnak legalább 3 alfanumerikus karakterből kell állnia (pl. ABC123).';
+          if (errBox) errBox.classList.remove('hidden');
+          return;
+        }
+        if (password.trim().toLowerCase() !== SECRET_REGISTRATION_PASS.toLowerCase()) {
+          if (errText) errText.textContent = 'Jelszónak a titkos kódot (kutyafasz13) kell megadni!';
+          if (errBox) errBox.classList.remove('hidden');
+          return;
+        }
+        if (errBox) errBox.classList.add('hidden');
+        if (!state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
+          state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
+          saveRegisteredUsers();
+        }
+        showToast(`Sikeres belépés (${neptun})!`, 'success');
+        await enterApp('account', neptun);
+      };
+
+      if (registerForm) registerForm.addEventListener('submit', handleRegisterLogin);
+      const registerSubmitBtn = document.getElementById('registerSubmitBtn');
+      if (registerSubmitBtn) registerSubmitBtn.addEventListener('click', (e) => { e.preventDefault(); handleRegisterLogin(e); });
+
       const proxyUrlInput = document.getElementById('proxyUrlInput');
       const tokenInput = document.getElementById('apiTokenInput');
       const aiKeyInput = document.getElementById('aiKeyInput');
@@ -2481,7 +2756,6 @@
       if (aiProviderSelect) aiProviderSelect.value = initialCfg.provider;
       if (tokenInput) tokenInput.value = '';
       if (aiKeyInput) aiKeyInput.value = '';
-      refreshServerKeyStatus().catch(() => {});
 
       const saveTokenBtn = document.getElementById('saveTokenBtn');
       if (saveTokenBtn) {
@@ -2557,133 +2831,6 @@
         .catch(() => {
           state.subjects = getDefaultSubjects();
         });
-
-      const authCard = document.getElementById('authCard');
-      const secretForm = document.getElementById('secretForm');
-      const loginForm = document.getElementById('loginForm');
-      const registerForm = document.getElementById('registerForm');
-      const tabSecret = document.getElementById('authTabSecret');
-      const tabLogin = document.getElementById('authTabLogin');
-      const tabRegister = document.getElementById('authTabRegister');
-
-      const setAuthTab = (tab) => {
-        secretForm.classList.toggle('hidden', tab !== 'secret');
-        loginForm.classList.toggle('hidden', tab !== 'login');
-        registerForm.classList.toggle('hidden', tab !== 'register');
-        document.getElementById('secretError').classList.add('hidden');
-        document.getElementById('loginError').classList.add('hidden');
-        document.getElementById('registerError').classList.add('hidden');
-        const map = { secret: tabSecret, login: tabLogin, register: tabRegister };
-        [tabSecret, tabLogin, tabRegister].forEach(btn => {
-          const active = btn === map[tab];
-          btn.className = active
-            ? 'py-2.5 rounded-xl text-xs font-extrabold bg-rose-950 text-amber-300 shadow-xs transition cursor-pointer'
-            : 'py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 transition cursor-pointer';
-        });
-      };
-
-      tabSecret.onclick = () => setAuthTab('secret');
-      tabLogin.onclick = () => setAuthTab('login');
-      tabRegister.onclick = () => setAuthTab('register');
-
-      const enterApp = async (method, email = '') => {
-        state.authMethod = method;
-        state.currentUserEmail = (email || '').trim().toUpperCase();
-        if (state.currentUserEmail === SUPER_ADMIN_NEPTUN) {
-          state.isAdmin = true;
-          state.adminLabel = `Főadminisztrátor (${SUPER_ADMIN_NEPTUN})`;
-        } else if (method === 'secret') {
-          state.isAdmin = false;
-          state.adminLabel = '';
-        }
-        const authScreenEl = document.getElementById('authScreen');
-        const appShellEl = document.getElementById('appShell');
-        if (authScreenEl) authScreenEl.classList.add('hidden');
-        if (appShellEl) appShellEl.classList.remove('hidden');
-        try { updateAdminUIState(); } catch {}
-        try { refreshServerKeyStatus().catch(() => {}); } catch {}
-        try {
-          await refreshData();
-        } catch {
-          if (!state.subjects.length) state.subjects = getDefaultSubjects();
-          renderAll();
-        }
-      };
-
-      const handleSecretLogin = async (e) => {
-        if (e) e.preventDefault();
-        const inp = document.getElementById('secretPass');
-        const val = (inp.value || '').trim();
-        if (val.toLowerCase() === SITE_PASSWORD.toLowerCase()) {
-          document.getElementById('secretError').classList.add('hidden');
-          await enterApp('secret', '');
-        } else {
-          document.getElementById('secretError').classList.remove('hidden');
-          authCard.classList.add('animate-shake');
-          setTimeout(() => authCard.classList.remove('animate-shake'), 360);
-        }
-      };
-
-      secretForm.addEventListener('submit', handleSecretLogin);
-
-      document.getElementById('toggleSecretVis').onclick = () => {
-        const inp = document.getElementById('secretPass');
-        inp.type = inp.type === 'password' ? 'text' : 'password';
-      };
-      document.getElementById('toggleRegVis').onclick = () => {
-        const inp = document.getElementById('regPassword');
-        inp.type = inp.type === 'password' ? 'text' : 'password';
-      };
-
-      const handleNeptunLogin = async (e) => {
-        if (e) e.preventDefault();
-        const neptun = (document.getElementById('loginNeptun').value || '').trim().toUpperCase();
-        const errBox = document.getElementById('loginError');
-        const errText = document.getElementById('loginErrorText');
-        if (!isValidNeptunCode(neptun)) {
-          errText.textContent = 'Adj meg egy érvényes NEPTUN kódot (pl. ABC123)!';
-          errBox.classList.remove('hidden');
-          authCard.classList.add('animate-shake');
-          setTimeout(() => authCard.classList.remove('animate-shake'), 360);
-          return;
-        }
-        errBox.classList.add('hidden');
-        if (!state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
-          state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
-          saveRegisteredUsers();
-        }
-        await enterApp('account', neptun);
-      };
-
-      loginForm.addEventListener('submit', handleNeptunLogin);
-
-      const handleRegisterLogin = async (e) => {
-        if (e) e.preventDefault();
-        const neptun = (document.getElementById('regNeptun').value || '').trim().toUpperCase();
-        const password = document.getElementById('regPassword').value || '';
-        const errBox = document.getElementById('registerError');
-        const errText = document.getElementById('registerErrorText');
-
-        if (!isValidNeptunCode(neptun)) {
-          errText.textContent = 'A NEPTUN kódnak legalább 3 alfanumerikus karakterből kell állnia (pl. ABC123).';
-          errBox.classList.remove('hidden');
-          return;
-        }
-        if (password.trim().toLowerCase() !== SECRET_REGISTRATION_PASS.toLowerCase()) {
-          errText.textContent = 'Jelszónak a titkos kódot (kutyafasz13) kell megadni!';
-          errBox.classList.remove('hidden');
-          return;
-        }
-        errBox.classList.add('hidden');
-        if (!state.registeredUsers.some(u => (u.neptun || u.email || '').toUpperCase() === neptun)) {
-          state.registeredUsers.push({ neptun, email: neptun, createdAt: Date.now() });
-          saveRegisteredUsers();
-        }
-        showToast(`Sikeres belépés (${neptun})!`, 'success');
-        await enterApp('account', neptun);
-      };
-
-      registerForm.addEventListener('submit', handleRegisterLogin);
 
       document.getElementById('mobileSidebarBtn').onclick = () => {
         document.getElementById('sidebar').classList.toggle('-translate-x-full');
