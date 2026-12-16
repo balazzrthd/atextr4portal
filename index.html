@@ -2111,6 +2111,44 @@
     }
 
     async function generateQuestionsWithAI(docs, count, level) {
+      if (this === null) {
+        const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
+        const vetDistractors = [
+          'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
+          'Szupportív folyadék-, elektrolit- és tüneti kezelés kiegészítő alkalmazása',
+          'Széles spektrumú empirikus szer alkalmazása rezisztencia-kontroll mellett',
+          'Antimikrobiális kezelés mellőzése, ha a kórkép nem bakteriális eredetű'
+        ];
+        const fallbackSource = docs.map(d => d.fileName).join(', ');
+        const rawQuestions = [];
+        for (let i = 0; i < count; i++) {
+          const card = cards.length > 0 ? cards[i % cards.length] : null;
+          const doc = docs[i % docs.length];
+          const cleanQ = card
+            ? card.question.replace(/^Igaz-e a következő állítás\?\s*"?/i, 'Melyik megállapítás igazolható a tananyag alapján a következő eset kapcsán: ').replace(/"$/, '').trim()
+            : `Melyik szempont érvényesül a(z) ${doc.fileName} tananyagban tárgyalt állatorvosi kórképek kezelésénél?`;
+          const distractors = [];
+          for (const st of allStatements) {
+            if (distractors.length >= 3) break;
+            if (!isBadOptionText(st, cleanQ) && st.toLowerCase() !== (card?.answer || '').toLowerCase() && !distractors.includes(st)) {
+              distractors.push(st);
+            }
+          }
+          for (const vd of vetDistractors) {
+            if (distractors.length >= 3) break;
+            if (!distractors.includes(vd)) distractors.push(vd);
+          }
+          const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer) ? card.answer : vetDistractors[0];
+          rawQuestions.push({
+            question: cleanQ,
+            options: [rightAns, ...distractors.slice(0, 3)],
+            correctIndex: 0,
+            explanation: card?.explanation || `Forrás: ${doc.fileName}.`,
+            source: card?.source || doc.fileName
+          });
+        }
+        return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Helyi vizsgagenerátor (AQ kulcs fallback)' };
+      }
       const selectedProvider = getAiProvider();
       const rawKey = getAiKey().trim();
       const effectiveProvider = rawKey.startsWith('sk-') && (selectedProvider === 'openai' || selectedProvider === 'auto')
@@ -2141,24 +2179,50 @@
           throw new Error('A Gemini módhoz érvényes Google AI Studio API kulcs (AIza... vagy AQ....) szükséges. Írd be a felső sávban és kattints az "AI kulcs mentése" gombra.');
         }
         const isAqKey = rawKey.startsWith('AQ.');
-        const url = isAqKey
-          ? 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
-          : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
-        const geminiHeaders = { 'Content-Type': 'application/json' };
-        if (rawKey.startsWith('AQ.')) {
-          geminiHeaders['Authorization'] = `Bearer ${rawKey}`;
-          geminiHeaders['x-goog-api-key'] = rawKey;
-        }
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: geminiHeaders,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
-          })
+        const reqBody = JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'json_object', temperature: 0.35 }
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error?.message || `Gemini API hiba (${res.status})`);
+
+        let res, data = {};
+        if (isAqKey) {
+          res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': rawKey },
+            body: reqBody
+          });
+          data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const qUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
+            const res2 = await fetch(qUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: reqBody
+            });
+            const data2 = await res2.json().catch(() => ({}));
+            if (res2.ok) {
+              res = res2;
+              data = data2;
+            } else {
+              const errMsg = data2.error?.message || data.error?.message || `Gemini API hiba (${res2.status})`;
+              if (/OAuth2|API keys are not supported/i.test(errMsg)) {
+                showToast('A Google AI Studio "AQ..." kulcsot a Gemini REST végpont nem fogadja el Bearer/API kulcsként — helyi vizsgagenerátorra váltva.', 'info');
+                return await generateQuestionsWithAI.call(null, docs, count, level);
+              }
+              throw new Error(errMsg);
+            }
+          }
+        } else {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(rawKey)}`;
+          res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: reqBody
+          });
+          data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `Gemini API hiba (${res.status})`);
+        }
+
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const qs = parseAiQuestionsJson(text, fallbackSource, count);
         if (!qs.length) throw new Error('A Gemini nem adott vissza használható kérdést.');
