@@ -103,7 +103,7 @@
         </button>
       </div>
 
-      <form id="secretForm" class="space-y-4">
+      <form id="secretForm" onsubmit="return false;" class="space-y-4">
         <div>
           <label for="secretPass" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
             Titkos belépési kód
@@ -129,7 +129,7 @@
         </button>
       </form>
 
-      <form id="loginForm" class="hidden space-y-4">
+      <form id="loginForm" onsubmit="return false;" class="hidden space-y-4">
         <div>
           <label for="loginEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
             Egyetemi e-mail cím (@student.univet.hu)
@@ -162,7 +162,7 @@
         </button>
       </form>
 
-      <form id="registerForm" class="hidden space-y-3.5">
+      <form id="registerForm" onsubmit="return false;" class="hidden space-y-3.5">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="regName" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Teljes név</label>
@@ -1874,11 +1874,10 @@
           correctAnswer: correctText,
           explanation: cleanExplanation,
           source: rawQ.source || fallbackSource
-        };
+        });
       }
 
       return cleaned;
-    });
     }
 
     function buildVetPrompt(docs, count, level) {
@@ -2138,7 +2137,9 @@
       updatePtPoolInfo();
     }
 
-    window.addEventListener('DOMContentLoaded', async () => {
+    async function initPortalApp() {
+      if (window.__atextr4Initialized) return;
+      window.__atextr4Initialized = true;
       loadRegisteredUsers();
       loadApplications();
 
@@ -2493,7 +2494,13 @@
           startBtn.textContent = 'Teszt indítása';
         }
       };
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initPortalApp);
+    } else {
+      initPortalApp();
+    }
   </script>
 </body>
 </html>
