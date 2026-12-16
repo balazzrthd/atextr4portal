@@ -1605,15 +1605,7 @@
       const folderLabel = state.selectedFolder === 'materials' ? 'Tananyagok' : 'Kérdésbankok';
 
       if (q) {
-        const matchedBanks = state.banks.filter(b => {
-          const subj = state.subjects.find(s => s.id === b.subjectId);
-          const fld = state.folders.find(f => f.id === (b.folderId ?? b.parentFolderId));
-          return (b.title || '').toLowerCase().includes(q)
-            || (b.fileName || '').toLowerCase().includes(q)
-            || (subj?.name || '').toLowerCase().includes(q)
-            || (subj?.code || '').toLowerCase().includes(q)
-            || (fld?.name || '').toLowerCase().includes(q);
-        });
+        const matchedBanks = state.banks.filter(b => b.title.toLowerCase().includes(q) || b.fileName.toLowerCase().includes(q));
         container.innerHTML = `<h2 class="text-sm font-extrabold text-slate-700 mb-2">Talált fájlok (${matchedBanks.length})</h2><div id="searchList" class="space-y-2.5"></div>`;
         const list = document.getElementById('searchList');
         if (!matchedBanks.length) list.innerHTML = `<p class="text-xs text-slate-400">Nincs találat.</p>`;
@@ -1950,57 +1942,14 @@
     }
 
     function renderAdminModalLists() {
-      const statusLabel = (st) => st === 'approved' ? 'Elfogadva' : (st === 'rejected' ? 'Elutasítva' : 'Függőben');
       const pubList = document.getElementById('publicApplicationsList');
       pubList.innerHTML = state.applications.length
-        ? state.applications.map(app => `
-            <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs flex items-center justify-between gap-2">
-              <span class="font-semibold text-slate-800 truncate">${escapeHtml(app.name)} (${app.year}. év • ${escapeHtml(app.contact)})</span>
-              <span class="px-2 py-0.5 rounded-md bg-white border border-stone-200 font-bold shrink-0">${statusLabel(app.status)}</span>
-            </div>`).join('')
+        ? state.applications.map(app => `<div class="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">${escapeHtml(app.name)} (${app.status})</div>`).join('')
         : `<p class="text-xs text-slate-400">Még nincs jelentkezés.</p>`;
       const adminList = document.getElementById('adminApprovalsList');
       adminList.innerHTML = state.applications.length
-        ? state.applications.map(app => `
-            <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs space-y-2">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="font-extrabold text-slate-900">${escapeHtml(app.name)} • ${app.year}. évfolyam</p>
-                  <p class="text-slate-500 font-mono">${escapeHtml(app.contact)} • ${formatDate(app.createdAt)}</p>
-                </div>
-                <span class="px-2 py-0.5 rounded-md bg-white border border-stone-200 font-bold">${statusLabel(app.status)}</span>
-              </div>
-              <p class="text-slate-700">${escapeHtml(app.reason || '')}</p>
-              ${state.isAdmin ? `
-                <div class="flex gap-2 pt-1">
-                  <button type="button" data-app-approve="${app.id}" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold cursor-pointer">Elfogadás</button>
-                  <button type="button" data-app-reject="${app.id}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer">Elutasítás</button>
-                </div>` : ''}
-            </div>`).join('')
+        ? state.applications.map(app => `<div class="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">${escapeHtml(app.name)} (${app.status})</div>`).join('')
         : `<p class="text-xs text-slate-400 text-center py-6">Nincs beérkezett jelentkezés.</p>`;
-
-      adminList.querySelectorAll('[data-app-approve]').forEach(btn => {
-        btn.onclick = () => {
-          const target = state.applications.find(a => a.id === btn.dataset.appApprove);
-          if (target) {
-            target.status = 'approved';
-            saveApplications();
-            renderAdminModalLists();
-            showToast(`Jelentkezés elfogadva: ${target.name}`, 'success');
-          }
-        };
-      });
-      adminList.querySelectorAll('[data-app-reject]').forEach(btn => {
-        btn.onclick = () => {
-          const target = state.applications.find(a => a.id === btn.dataset.appReject);
-          if (target) {
-            target.status = 'rejected';
-            saveApplications();
-            renderAdminModalLists();
-            showToast(`Jelentkezés elutasítva: ${target.name}`, 'info');
-          }
-        };
-      });
     }
 
     function isXmlNoiseText(s = '') {
@@ -2071,8 +2020,8 @@
 
         if (isPdf || decoded.startsWith('%PDF-')) {
           const pdfParts = [];
-          for (const m of decoded.matchAll(/\(([^()\\]{2,260})\)/g)) {
-            const cleaned = m[1].replace(/\\([nrt()\\])/g, ' ').replace(/[^\x20-\x7EÁÉÍÓÖŐÚÜŰáéíóöőúüű]/g, ' ').trim();
+          for (const m of decoded.matchAll(/\(([^()\]{2,260})\)/g)) {
+            const cleaned = m[1].replace(/\([nrt()\])/g, ' ').replace(/[^ -~ÁÉÍÓÖŐÚÜŰáéíóöőúüű]/g, ' ').trim();
             if (cleaned.length >= 4 && !isXmlNoiseText(cleaned) && !/^(Helvetica|Arial|Times|Courier|Font|obj|endobj|stream)/i.test(cleaned)) {
               pdfParts.push(cleaned);
             }
@@ -2094,9 +2043,12 @@
         ? [state.selectedSubjectId]
         : state.subjects.filter(s => s.year === state.selectedYear && s.semester === state.selectedSemester).map(s => s.id);
       const allowedFolders = source === 'both' ? ['question_banks', 'materials'] : [source];
-      const candidates = state.banks.filter(b =>
+      let candidates = state.banks.filter(b =>
         subjectIds.includes(b.subjectId) && allowedFolders.includes(b.folder || 'question_banks')
       );
+      if (!candidates.length) {
+        candidates = state.banks.slice();
+      }
 
       const docs = [];
       for (const meta of candidates) {
@@ -2122,8 +2074,7 @@
       if (/question\s*\d+\s*answer/i.test(t)) return true;
       if (/melyik állítás felel meg a\(z\)/i.test(t)) return true;
       if (/^(mind2|mind 2|egyik sem|nem válaszoltál|n\/a|-)$/i.test(t)) return true;
-      if (t.endsWith('?')) return true;
-      if (/\b(mennyi|melyik|miert|miért|hogyan|mikor|mit adsz|mivel kezeled|ki a)\b[^.?!]{0,40}\?$/i.test(t)) return true;
+      if (t.endsWith('?') && t.length > 10) return true;
       if (qText && t.toLowerCase() === qText.toLowerCase()) return true;
       return false;
     }
@@ -2204,7 +2155,9 @@
 
     function splitClinicalStatements(text = '') {
       const rawLines = String(text || '')
-        .split(/\r?\n+/)
+        .split(/
+?
++/)
         .map(l => l.replace(/^(?:\d+[.)]|[-•*▪▸►]+|\s*(?:I\s*\/\s*H|Igaz\s*\/\s*Hamis)\s*:?)\s*/i, '').trim())
         .filter(l => l.length >= 12 && !isXmlNoiseText(l));
 
@@ -2248,54 +2201,38 @@
         const stmts = splitClinicalStatements(d.text);
         for (const st of stmts) {
           const shortStmt = st.length > 195 ? st.slice(0, 192).trim() + '...' : st;
-          if (isBadOptionText(shortStmt)) continue;
           allStatements.push(shortStmt);
           const parsed = extractConceptAndFact(shortStmt);
-          if (parsed.detail.length >= 10 && !isBadOptionText(parsed.detail)) allDetails.push(parsed.detail);
-          if (parsed.concept.length >= 3 && !isBadOptionText(parsed.concept)) allConcepts.push(parsed.concept);
+          if (parsed.detail.length >= 10) allDetails.push(parsed.detail);
+          if (parsed.concept.length >= 3) allConcepts.push(parsed.concept);
         }
       }
 
       for (const d of docs) {
-        const rawLines = String(d.text || '')
-          .split(/\r?\n+/)
-          .map(l => l.replace(/^(?:\d+[.)]|[-•*▪▸►]+)\s*/, '').trim())
-          .filter(l => l.length >= 6 && !isXmlNoiseText(l));
-
-        for (let i = 0; i < rawLines.length; i++) {
-          const line = rawLines[i];
-          const shortLine = line.length > 195 ? line.slice(0, 192).trim() + '...' : line;
-
-          const qMatch = line.match(/^([^?]{6,180}\?)\s*(.*)$/);
+        const stmts = splitClinicalStatements(d.text);
+        for (let i = 0; i < stmts.length; i++) {
+          const st = stmts[i].length > 195 ? stmts[i].slice(0, 192).trim() + '...' : stmts[i];
+          const qMatch = st.match(/^([^?]{8,175}\?)\s*(.*)$/);
           if (qMatch) {
             const qStr = qMatch[1].trim();
-            let ansCandidate = (qMatch[2] || '').trim();
-            if (!ansCandidate && i + 1 < rawLines.length && !isBadOptionText(rawLines[i + 1], qStr)) {
-              ansCandidate = rawLines[i + 1];
-            }
-            const cleanAns = ansCandidate && !isBadOptionText(ansCandidate, qStr)
-              ? (ansCandidate.length > 195 ? ansCandidate.slice(0, 192).trim() + '...' : ansCandidate)
-              : null;
-
-            if (cleanAns) {
-              cards.push({
-                question: qStr,
-                options: [cleanAns],
-                answer: cleanAns,
-                explanation: `Forrás (${d.fileName}): ${cleanAns}.`,
-                source: d.fileName
-              });
-            }
+            const rest = qMatch[2].trim();
+            const parsedAns = rest ? extractConceptAndFact(rest) : null;
+            const ansText = parsedAns ? parsedAns.full : (allDetails[i % Math.max(1, allDetails.length)] || st);
+            cards.push({
+              question: qStr,
+              options: [ansText],
+              answer: ansText,
+              explanation: `Szakmai hivatkozás (${d.fileName}): ${ansText}`,
+              source: d.fileName
+            });
             continue;
           }
 
-          if (isBadOptionText(shortLine)) continue;
-
-          const { concept, detail, full } = extractConceptAndFact(shortLine);
+          const { concept, detail, full } = extractConceptAndFact(st);
           const isClinical = level === 'exam';
-          const modeIdx = i % 2;
+          const modeIdx = i % 3;
 
-          if (modeIdx === 0 && concept.length >= 3 && detail.length >= 12 && !isBadOptionText(detail, '')) {
+          if (modeIdx === 0 && concept.length >= 3 && detail.length >= 12) {
             const stem = isClinical
               ? `Melyik állítás jellemzi pontosan a(z) „${concept}” alkalmazását és hatását a klinikai gyakorlatban?`
               : `Melyik állítás igaz a(z) „${concept}” témakörére a tananyag alapján?`;
@@ -2304,6 +2241,17 @@
               options: [detail],
               answer: detail,
               explanation: `A(z) ${d.fileName} tananyag alapján: ${full}.`,
+              source: d.fileName
+            });
+          } else if (modeIdx === 1 && concept.length >= 3) {
+            const stem = isClinical
+              ? `Melyik hatóanyagra vagy szakkifejezésre vonatkozik az alábbi klinikai/farmakológiai jellemző: „${detail.slice(0, 145)}”?`
+              : `Melyik fogalomhoz vagy hatóanyaghoz kapcsolódik az alábbi megállapítás: „${detail.slice(0, 145)}”?`;
+            cards.push({
+              question: stem,
+              options: [concept],
+              answer: concept,
+              explanation: `Kapcsolódó megállapítás (${d.fileName}): ${full}.`,
               source: d.fileName
             });
           } else {
@@ -2331,7 +2279,8 @@
         'Kizárólag érvényes JSON objektumot adj vissza ebben a formában:',
         '{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"..."}]}',
         'Dokumentumok:',
-        ...docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---\n${d.text.slice(0, 4500)}`)
+        ...docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---
+${d.text.slice(0, 4500)}`)
       ].join('\n\n');
 
       if (provider === 'openai') {
@@ -2384,27 +2333,10 @@
       const proxyBase = getProxyBase();
 
       if (selectedProvider !== 'local') {
-        const storedKey = getStoredClientApiKey();
-        if (storedKey) {
-          try {
-            const directProvider = selectedProvider === 'openai' ? 'openai' : 'gemini';
-            const rawList = await callDirectProviderApi(directProvider, storedKey, docs, count, level);
-            const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
-            if (qs.length > 0) {
-              return { questions: qs, engine: `${directProvider === 'openai' ? 'OpenAI' : 'Gemini'} (mentett kulcs)` };
-            }
-          } catch (err) {
-            showToast(`Közvetlen ${selectedProvider.toUpperCase()} hívás sikertelen (${err.message}), proxy/helyi tartalék...`, 'info');
-          }
-        }
-
         try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 8000);
           const res = await fetch(`${proxyBase}/api/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
             body: JSON.stringify({
               provider: selectedProvider,
               level,
@@ -2412,7 +2344,6 @@
               docs: docs.map(d => ({ fileName: d.fileName, text: d.text }))
             })
           });
-          clearTimeout(timeoutId);
           if (res.ok) {
             const data = await res.json().catch(() => ({}));
             const rawList = Array.isArray(data.questions) ? data.questions : [];
@@ -2422,6 +2353,18 @@
             }
           }
         } catch {}
+
+        const storedKey = getStoredClientApiKey();
+        if (storedKey) {
+          try {
+            const directProvider = selectedProvider === 'openai' ? 'openai' : 'gemini';
+            const rawList = await callDirectProviderApi(directProvider, storedKey, docs, count, level);
+            const qs = sanitizeQuizletQuestions(rawList, fallbackSource, count);
+            if (qs.length > 0) {
+              return { questions: qs, engine: `${directProvider === 'openai' ? 'OpenAI' : 'Gemini'} (mentett kulcs)` };
+            }
+          } catch {}
+        }
       }
 
       const { cards, allStatements, allDetails, allConcepts } = buildQuizletCardsFromDocs(docs, level);
@@ -2939,28 +2882,6 @@
           state.practiceTest.answers = [];
           state.practiceTest.currentIndex = 0;
 
-          if (window.__ptTimerInterval) {
-            clearInterval(window.__ptTimerInterval);
-            window.__ptTimerInterval = null;
-          }
-          const timerBadge = document.getElementById('ptTimerBadge');
-          const minutesVal = Math.max(0, Math.min(240, Number(document.getElementById('ptMinutesInput')?.value) || 0));
-          let remainingSec = minutesVal > 0 ? minutesVal * 60 : 0;
-          const formatSec = (s) => {
-            const m = Math.floor(s / 60);
-            const sec = s % 60;
-            return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-          };
-          if (timerBadge) {
-            if (minutesVal > 0) {
-              timerBadge.textContent = formatSec(remainingSec);
-              timerBadge.classList.remove('hidden');
-            } else {
-              timerBadge.textContent = '∞';
-              timerBadge.classList.remove('hidden');
-            }
-          }
-
           if (state.isAdmin) {
             document.getElementById('ptModeBadge').textContent = `AI: ${displayEngine}`;
             document.getElementById('ptModeBadge').classList.remove('hidden');
@@ -2976,23 +2897,6 @@
             const idx = state.practiceTest.currentIndex;
             const q = state.practiceTest.questions[idx];
             document.getElementById('ptProgressText').textContent = `${idx + 1} / ${state.practiceTest.questions.length}. kérdés`;
-            const navDots = document.getElementById('ptNavDots');
-            if (navDots) {
-              navDots.innerHTML = state.practiceTest.questions.map((_, di) => {
-                const isCurr = di === idx;
-                const isAns = typeof state.practiceTest.answers[di] === 'number';
-                const cls = isCurr
-                  ? 'bg-rose-950 text-amber-300 border-rose-950'
-                  : (isAns ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-white text-slate-600 border-stone-300 hover:bg-stone-100');
-                return `<button type="button" data-qdot="${di}" class="w-7 h-7 rounded-lg border text-xs font-bold cursor-pointer ${cls}">${di + 1}</button>`;
-              }).join('');
-              navDots.querySelectorAll('[data-qdot]').forEach(btn => {
-                btn.onclick = () => {
-                  state.practiceTest.currentIndex = Number(btn.dataset.qdot);
-                  renderQ();
-                };
-              });
-            }
             document.getElementById('ptQuestionSource').textContent = state.isAdmin
               ? `Forrás: ${q.source} • ${displayEngine}`
               : `Forrás: ${q.source}`;
@@ -3017,12 +2921,7 @@
             state.practiceTest.currentIndex = Math.min(state.practiceTest.questions.length - 1, state.practiceTest.currentIndex + 1);
             renderQ();
           };
-          const finishTest = () => {
-            if (window.__ptTimerInterval) {
-              clearInterval(window.__ptTimerInterval);
-              window.__ptTimerInterval = null;
-            }
-            if (timerBadge) timerBadge.classList.add('hidden');
+          document.getElementById('ptFinishBtn').onclick = () => {
             const qs = state.practiceTest.questions;
             let correct = 0;
             const html = qs.map((q, i) => {
@@ -3058,19 +2957,6 @@
             document.getElementById('ptRunner').classList.add('hidden');
             document.getElementById('ptResults').classList.remove('hidden');
           };
-          document.getElementById('ptFinishBtn').onclick = finishTest;
-          if (minutesVal > 0) {
-            window.__ptTimerInterval = setInterval(() => {
-              remainingSec -= 1;
-              if (timerBadge) timerBadge.textContent = formatSec(Math.max(0, remainingSec));
-              if (remainingSec <= 0) {
-                clearInterval(window.__ptTimerInterval);
-                window.__ptTimerInterval = null;
-                showToast('Lejárt a próbateszt időkerete — teszt lezárva.', 'info');
-                finishTest();
-              }
-            }, 1000);
-          }
         } catch (err) {
           showToast(`AI generálási hiba: ${err.message}`, 'error');
         } finally {
