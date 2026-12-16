@@ -113,7 +113,7 @@
             Titkos belépési kód
           </label>
           <div class="relative">
-            <input id="secretPass" type="password" required autocomplete="off" placeholder="Add meg a titkos kódot..."
+            <input id="secretPass" type="password" autocomplete="off" placeholder="Add meg a titkos kódot..."
               class="w-full px-4 py-3.5 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm pr-11" />
             <button type="button" id="toggleSecretVis" title="Kód mutatása/elrejtése"
               class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
@@ -138,12 +138,12 @@
           <label for="loginNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
             NEPTUN kód
           </label>
-          <input id="loginNeptun" type="text" required autocomplete="username" maxlength="6" placeholder="pl. ABC123"
+          <input id="loginNeptun" type="text" autocomplete="username" maxlength="10" placeholder="pl. ABC123"
             class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-rose-800 focus:ring-4 focus:ring-rose-800/15 outline-none transition text-sm uppercase font-mono tracking-wider" />
-          <p class="text-[11px] text-slate-400 mt-1">Add meg a 6 karakteres NEPTUN kódodat a belépéshez.</p>
+          <p class="text-[11px] text-slate-400 mt-1">Add meg a NEPTUN kódodat a belépéshez.</p>
         </div>
         <div id="loginError" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
-          <span id="loginErrorText">Adj meg egy érvényes 6 karakteres NEPTUN kódot!</span>
+          <span id="loginErrorText">Adj meg egy érvényes NEPTUN kódot!</span>
         </div>
         <button type="submit" id="loginSubmitBtn"
           class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 hover:from-rose-800 hover:to-rose-700 text-amber-100 font-bold text-sm shadow-lg shadow-rose-900/25 transition cursor-pointer">
@@ -154,13 +154,13 @@
       <form id="registerForm" class="hidden space-y-3.5">
         <div>
           <label for="regNeptun" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">NEPTUN kód *</label>
-          <input id="regNeptun" type="text" required maxlength="6" placeholder="pl. ABC123"
+          <input id="regNeptun" type="text" maxlength="10" placeholder="pl. ABC123"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm uppercase font-mono tracking-wider" />
         </div>
         <div>
           <label for="regPassword" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Jelszó (titkos kód) *</label>
           <div class="relative">
-            <input id="regPassword" type="password" required autocomplete="new-password" placeholder="Add meg a titkos kódot..."
+            <input id="regPassword" type="password" autocomplete="new-password" placeholder="Add meg a titkos kódot..."
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-800 outline-none text-sm pr-11" />
             <button type="button" id="toggleRegVis" title="Jelszó mutatása/elrejtése"
               class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
@@ -1001,7 +1001,7 @@
     }
 
     function isValidNeptunCode(code = '') {
-      return /^[A-Za-z0-9]{6}$/.test(code.trim());
+      return /^[A-Za-z0-9]{3,10}$/.test(String(code || '').trim());
     }
 
     function loadTestHistory() {
@@ -1239,10 +1239,13 @@
 
     async function refreshData() {
       if (state.db) {
-        state.subjects = await dbGetAllSubjects();
-        state.folders = await dbGetAllFolders();
-        state.banks = await dbGetAllBankMetadata();
-      } else if (!state.subjects.length) {
+        try {
+          state.subjects = await dbGetAllSubjects();
+          state.folders = await dbGetAllFolders();
+          state.banks = await dbGetAllBankMetadata();
+        } catch {}
+      }
+      if (!state.subjects.length) {
         state.subjects = getDefaultSubjects();
       }
       loadApplications();
@@ -2155,9 +2158,7 @@
 
     function splitClinicalStatements(text = '') {
       const rawLines = String(text || '')
-        .split(/
-?
-+/)
+        .split(/\r?\n+/)
         .map(l => l.replace(/^(?:\d+[.)]|[-•*▪▸►]+|\s*(?:I\s*\/\s*H|Igaz\s*\/\s*Hamis)\s*:?)\s*/i, '').trim())
         .filter(l => l.length >= 12 && !isXmlNoiseText(l));
 
@@ -2279,8 +2280,7 @@
         'Kizárólag érvényes JSON objektumot adj vissza ebben a formában:',
         '{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"..."}]}',
         'Dokumentumok:',
-        ...docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---
-${d.text.slice(0, 4500)}`)
+        ...docs.map((d, i) => `--- DOKUMENTUM ${i + 1}: ${d.fileName} ---\n${d.text.slice(0, 4500)}`)
       ].join('\n\n');
 
       if (provider === 'openai') {
@@ -2596,10 +2596,12 @@ ${d.text.slice(0, 4500)}`)
           state.isAdmin = false;
           state.adminLabel = '';
         }
-        document.getElementById('authScreen').classList.add('hidden');
-        document.getElementById('appShell').classList.remove('hidden');
-        updateAdminUIState();
-        refreshServerKeyStatus().catch(() => {});
+        const authScreenEl = document.getElementById('authScreen');
+        const appShellEl = document.getElementById('appShell');
+        if (authScreenEl) authScreenEl.classList.add('hidden');
+        if (appShellEl) appShellEl.classList.remove('hidden');
+        try { updateAdminUIState(); } catch {}
+        try { refreshServerKeyStatus().catch(() => {}); } catch {}
         try {
           await refreshData();
         } catch {
@@ -2611,7 +2613,8 @@ ${d.text.slice(0, 4500)}`)
       const handleSecretLogin = async (e) => {
         if (e) e.preventDefault();
         const inp = document.getElementById('secretPass');
-        if ((inp.value || '').trim().toLowerCase() === SITE_PASSWORD.toLowerCase()) {
+        const val = (inp.value || '').trim();
+        if (val.toLowerCase() === SITE_PASSWORD.toLowerCase()) {
           document.getElementById('secretError').classList.add('hidden');
           await enterApp('secret', '');
         } else {
@@ -2622,7 +2625,6 @@ ${d.text.slice(0, 4500)}`)
       };
 
       secretForm.addEventListener('submit', handleSecretLogin);
-      document.getElementById('secretSubmitBtn').addEventListener('click', handleSecretLogin);
 
       document.getElementById('toggleSecretVis').onclick = () => {
         const inp = document.getElementById('secretPass');
@@ -2639,7 +2641,7 @@ ${d.text.slice(0, 4500)}`)
         const errBox = document.getElementById('loginError');
         const errText = document.getElementById('loginErrorText');
         if (!isValidNeptunCode(neptun)) {
-          errText.textContent = 'Adj meg egy érvényes 6 karakteres NEPTUN kódot (pl. ABC123)!';
+          errText.textContent = 'Adj meg egy érvényes NEPTUN kódot (pl. ABC123)!';
           errBox.classList.remove('hidden');
           authCard.classList.add('animate-shake');
           setTimeout(() => authCard.classList.remove('animate-shake'), 360);
@@ -2654,7 +2656,6 @@ ${d.text.slice(0, 4500)}`)
       };
 
       loginForm.addEventListener('submit', handleNeptunLogin);
-      document.getElementById('loginSubmitBtn').addEventListener('click', handleNeptunLogin);
 
       const handleRegisterLogin = async (e) => {
         if (e) e.preventDefault();
@@ -2664,7 +2665,7 @@ ${d.text.slice(0, 4500)}`)
         const errText = document.getElementById('registerErrorText');
 
         if (!isValidNeptunCode(neptun)) {
-          errText.textContent = 'A NEPTUN kódnak 6 alfanumerikus karakterből kell állnia (pl. ABC123).';
+          errText.textContent = 'A NEPTUN kódnak legalább 3 alfanumerikus karakterből kell állnia (pl. ABC123).';
           errBox.classList.remove('hidden');
           return;
         }
@@ -2683,7 +2684,6 @@ ${d.text.slice(0, 4500)}`)
       };
 
       registerForm.addEventListener('submit', handleRegisterLogin);
-      document.getElementById('registerSubmitBtn').addEventListener('click', handleRegisterLogin);
 
       document.getElementById('mobileSidebarBtn').onclick = () => {
         document.getElementById('sidebar').classList.toggle('-translate-x-full');
