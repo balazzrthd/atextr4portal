@@ -43,8 +43,8 @@
   </style>
 </head>
 <body class="bg-stone-100 text-slate-800 antialiased selection:bg-rose-900 selection:text-amber-100">
-  <!-- Felső API & AI kulcssáv (munkamenetben / sessionStorage-ban tárolva) -->
-  <div id="api-auth-bar" class="bg-stone-900 text-stone-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b border-amber-500/20">
+  <!-- Felső API & AI kulcssáv (csak GXOP3P számára látható) -->
+  <div id="api-auth-bar" class="hidden bg-stone-900 text-stone-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b border-amber-500/20">
     <div class="flex flex-wrap items-center gap-2">
       <span class="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 font-bold">AI / API</span>
       <select id="aiProviderSelect" class="px-2.5 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-white outline-none focus:border-amber-400">
@@ -319,7 +319,6 @@
       </div>
 
       <div class="p-6 overflow-y-auto space-y-6">
-        <!-- 1. FÜL: HALLGATÓI NÉZET & ADMIN JELENTKEZÉS -->
         <div id="profileTabOverview" class="space-y-5">
           <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -391,7 +390,6 @@
           </div>
         </div>
 
-        <!-- 2. FÜL: TANULÁSI ELŐZMÉNYEK (TANTÁRGY VÁLASZTÓ + SÁVOK + GRAFIKON) -->
         <div id="profileTabHistory" class="hidden space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-stone-50 p-4 rounded-2xl border border-stone-200">
             <div>
@@ -409,7 +407,6 @@
           <div id="historyContentArea" class="space-y-5"></div>
         </div>
 
-        <!-- 3. FÜL: ADMIN JÓVÁHAGYÁSOK -->
         <div id="profileTabApprovals" class="hidden space-y-3">
           <div id="adminApprovalsList" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
         </div>
@@ -568,10 +565,10 @@
       <div class="px-6 py-4 bg-rose-950 text-white flex items-center justify-between gap-3">
         <div>
           <h3 class="text-base sm:text-lg font-extrabold text-amber-300">📝 Állatorvosi vizsgaszintű próbateszt</h3>
-          <p id="ptSubtitle" class="text-xs text-rose-200/80">Gemini (AIza... / AQ...) / ChatGPT által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból</p>
+          <p id="ptSubtitle" class="text-xs text-rose-200/80">Szakorvosi / szigorlati / kollokviumi kérdések a feltöltött dokumentumokból</p>
         </div>
         <div class="flex items-center gap-3">
-          <span id="ptModeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[11px] font-bold">AI: Auto</span>
+          <span id="ptModeBadge" class="hidden px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[11px] font-bold">AI: Auto</span>
           <span id="ptTimerBadge" class="hidden px-3 py-1 rounded-full bg-amber-400 text-rose-950 text-xs font-mono font-extrabold">00:00</span>
           <button id="ptCloseBtn" type="button" class="p-1.5 rounded-xl hover:bg-rose-900 text-rose-200 cursor-pointer" aria-label="Bezárás">✕</button>
         </div>
@@ -690,6 +687,8 @@
     const API_BASE = 'https://atextr4-api.onrender.com';
     const SITE_PASSWORD = 'kutyafasz13';
     const MASTER_ADMIN_CODE = 'admin123';
+    const SUPER_ADMIN_NEPTUN = 'GXOP3P';
+    const SHARED_AI_CONFIG_KEY = 'atextr4_shared_ai_config_v1';
 
     const DB_NAME = 'Atextr4QuestionBankDB_v3';
     const DB_VERSION = 2;
@@ -707,14 +706,121 @@
       'txt', 'md', 'json', 'zip', 'rar', '7z'
     ];
 
+    const state = {
+      db: null,
+      selectedYear: 3,
+      selectedSemester: 1,
+      selectedFolder: 'question_banks',
+      selectedSubfolderId: null,
+      expandedYears: new Set([1, 2, 3, 4, 5, 6]),
+      selectedSubjectId: null,
+      searchQuery: '',
+      authMethod: null,
+      currentUserEmail: '',
+      isAdmin: false,
+      adminLabel: '',
+      subjects: [],
+      folders: [],
+      banks: [],
+      applications: [],
+      registeredUsers: [],
+      testHistory: [],
+      selectedHistorySubject: '__ALL__',
+      activeTestSubjectName: '',
+      editingSubjectId: null,
+      previewObjectUrl: null,
+      practiceTest: {
+        questions: [],
+        answers: [],
+        currentIndex: 0,
+        timeLimitSec: 900,
+        remainingSec: 900,
+        timerId: null
+      }
+    };
+
+    function isSuperAdminUser() {
+      const userCode = String(state.currentUserEmail || '').trim().toUpperCase();
+      return Boolean(state.isAdmin && userCode === SUPER_ADMIN_NEPTUN);
+    }
+
+    function readSharedAiConfig() {
+      try {
+        const raw = localStorage.getItem(SHARED_AI_CONFIG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            provider: parsed.provider || 'gemini',
+            aiKey: parsed.aiKey || '',
+            token: parsed.token || ''
+          };
+        }
+      } catch {}
+      return {
+        provider: sessionStorage.getItem('atextr4_ai_provider') || 'gemini',
+        aiKey: sessionStorage.getItem('atextr4_ai_key') || '',
+        token: sessionStorage.getItem('atextr4_token') || ''
+      };
+    }
+
+    function writeSharedAiConfig({ provider, aiKey, token }) {
+      const cleanProvider = provider || 'gemini';
+      const cleanKey = (aiKey || '').trim();
+      const cleanToken = (token || '').trim();
+      try {
+        localStorage.setItem(SHARED_AI_CONFIG_KEY, JSON.stringify({
+          provider: cleanProvider,
+          aiKey: cleanKey,
+          token: cleanToken,
+          updatedBy: SUPER_ADMIN_NEPTUN,
+          updatedAt: Date.now()
+        }));
+      } catch {}
+      sessionStorage.setItem('atextr4_ai_provider', cleanProvider);
+      if (cleanKey) sessionStorage.setItem('atextr4_ai_key', cleanKey);
+      else sessionStorage.removeItem('atextr4_ai_key');
+      if (cleanToken) sessionStorage.setItem('atextr4_token', cleanToken);
+      else sessionStorage.removeItem('atextr4_token');
+    }
+
     function getToken() {
-      return sessionStorage.getItem('atextr4_token') || '';
+      return readSharedAiConfig().token || sessionStorage.getItem('atextr4_token') || '';
     }
     function getAiKey() {
-      return sessionStorage.getItem('atextr4_ai_key') || '';
+      return readSharedAiConfig().aiKey || sessionStorage.getItem('atextr4_ai_key') || '';
     }
     function getAiProvider() {
-      return sessionStorage.getItem('atextr4_ai_provider') || 'gemini';
+      return readSharedAiConfig().provider || sessionStorage.getItem('atextr4_ai_provider') || 'gemini';
+    }
+
+    function applyRoleVisibilityRules() {
+      const apiBar = document.getElementById('api-auth-bar');
+      if (apiBar) {
+        apiBar.classList.toggle('hidden', !isSuperAdminUser());
+      }
+
+      const ptBadge = document.getElementById('ptModeBadge');
+      const ptSub = document.getElementById('ptSubtitle');
+      const prov = getAiProvider();
+      const hasKey = !!getAiKey();
+
+      if (ptBadge) {
+        if (state.isAdmin) {
+          ptBadge.textContent = `AI: ${prov}${hasKey ? ' (kulcs aktív)' : ''}`;
+          ptBadge.classList.remove('hidden');
+        } else {
+          ptBadge.textContent = '';
+          ptBadge.classList.add('hidden');
+        }
+      }
+
+      if (ptSub) {
+        if (state.isAdmin) {
+          ptSub.textContent = 'Gemini (AIza... / AQ...) / ChatGPT által generált szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
+        } else {
+          ptSub.textContent = 'Szakorvosi / szigorlati / kollokviumi kérdések a feltöltött dokumentumokból';
+        }
+      }
     }
 
     async function createFolder(name) {
@@ -758,39 +864,6 @@
         throw new Error(data.error || `Szerver törlési hiba (${res.status})`);
       }
     }
-
-    const state = {
-      db: null,
-      selectedYear: 3,
-      selectedSemester: 1,
-      selectedFolder: 'question_banks',
-      selectedSubfolderId: null,
-      expandedYears: new Set([1, 2, 3, 4, 5, 6]),
-      selectedSubjectId: null,
-      searchQuery: '',
-      authMethod: null,
-      currentUserEmail: '',
-      isAdmin: false,
-      adminLabel: '',
-      subjects: [],
-      folders: [],
-      banks: [],
-      applications: [],
-      registeredUsers: [],
-      testHistory: [],
-      selectedHistorySubject: '__ALL__',
-      activeTestSubjectName: '',
-      editingSubjectId: null,
-      previewObjectUrl: null,
-      practiceTest: {
-        questions: [],
-        answers: [],
-        currentIndex: 0,
-        timeLimitSec: 900,
-        remainingSec: 900,
-        timerId: null
-      }
-    };
 
     function isValidNeptunCode(code = '') {
       return /^[A-Za-z0-9]{6}$/.test(code.trim());
@@ -1077,6 +1150,7 @@
         alreadyBox.classList.add('hidden');
         approvalsTabBtn.classList.add('hidden');
       }
+      applyRoleVisibilityRules();
       updateStatsAndBadges();
     }
 
@@ -1158,7 +1232,6 @@
           </div>`;
       }).join('');
 
-      // SVG vonalgrafikon az általános vizsgakészültséghez (mint a képen)
       const chartW = 540;
       const chartH = 175;
       const padL = 38;
@@ -1733,20 +1806,6 @@
         : `<p class="text-xs text-slate-400 text-center py-6">Nincs beérkezett jelentkezés.</p>`;
     }
 
-    function switchAdminModalTab(tabKey) {
-      document.getElementById('adminTabLogin').classList.toggle('hidden', tabKey !== 'login');
-      document.getElementById('adminTabApply').classList.toggle('hidden', tabKey !== 'apply');
-      document.getElementById('adminTabApprovals').classList.toggle('hidden', tabKey !== 'approvals');
-      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
-        const active = btn.dataset.adminTab === tabKey;
-        btn.classList.toggle('border-rose-900', active);
-        btn.classList.toggle('text-rose-950', active);
-        btn.classList.toggle('bg-white', active);
-        btn.classList.toggle('border-transparent', !active);
-        btn.classList.toggle('text-slate-500', !active);
-      });
-    }
-
     function blobToBase64(blob) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1784,7 +1843,6 @@
       const isDocx = lower.endsWith('.docx') || (rec.mimeType || '').includes('wordprocessingml');
       const isZipLike = isDocx || /\.(xlsx|pptx|zip)$/i.test(lower);
 
-      // 1. Ha van Gemini kulcs és PDF/kép, az AI közvetlenül beolvassa a fájlt
       if ((provider === 'gemini' || provider === 'auto') && key && (key.startsWith('AIza') || key.startsWith('AQ.')) && (isPdf || isImage) && rec.blob.size <= 15 * 1024 * 1024) {
         try {
           const b64 = await blobToBase64(rec.blob);
@@ -1797,7 +1855,7 @@
               contents: [{
                 parts: [
                   { inlineData: { mimeType: mime, data: b64 } },
-                  { text: 'Olvasd be pontosan a dokumentum teljes szövegét és kérdéseit/válaszait magyarul (ha kétnyelvű/angol/latin, tartsd meg a szakkifejezéseket). Ne foglalj össze, másold ki a tényleges tartalmat.' }
+                  { text: 'Olvasd be pontosan a dokumentum teljes szövegét és kérdéseit/válaszait magyarul.' }
                 ]
               }],
               generationConfig: { temperature: 0.1 }
@@ -1809,7 +1867,6 @@
         } catch {}
       }
 
-      // 2. Valódi DOCX / XLSX / PPTX / ZIP kicsomagolás JSZip-pel
       if (isZipLike && typeof window.JSZip !== 'undefined') {
         try {
           const buf = await rec.blob.arrayBuffer();
@@ -1850,7 +1907,6 @@
         } catch {}
       }
 
-      // 3. Fallback PDF / szöveg kinyerés (szigorú XML/ZIP zaj-szűréssel)
       try {
         const buf = await rec.blob.arrayBuffer();
         const bytes = new Uint8Array(buf);
@@ -1899,144 +1955,9 @@
       return { docs, candidateCount: candidates.length };
     }
 
-
-    // ==================== 4 LÉPÉSES VIZSGÁZTATÓI GONDOLKODÁSMÓD (VALIDÁCIÓS KERET v12) ====================
-    const EXAM_DOMAIN_POOLS = {
-      duration: ['3 napig', '5 napig', '7 napig', '14 napig', '21 napig', '30 napig'],
-      drug: ['Cefovecin', 'Amoxicillin-klavulánsav', 'Doxiciklin', 'Enrofloxacin', 'Trimetoprim-szulfonamid', 'Meloxikám'],
-      decision: ['Kizárólag az első kórképnél', 'Kizárólag a második kórképnél', 'Mindkettőnél', 'Egyiknél sem'],
-      quantity: ['0,1 mg/ttkg', '0,5 mg/ttkg', '1 mg/ttkg', '5 mg/ttkg', '20 mg/ttkg'],
-      mechanism: ['Kompetitív receptor-antagonizmus', 'Reverzibilis enzim-gátlás', 'Sejtfalszintézis-gátlás', 'Fehérjeszintézis-gátlás'],
-      general: ['Elsődleges célzott beavatkozás', 'Kiegészítő tüneti kezelés', 'Csak célzott tenyésztés után', 'Ellenjavallt önállóan']
-    };
-
-    function classifyExamIntent(questionText = '', answerText = '') {
-      const q = `${questionText} ${answerText}`.toLowerCase();
-      if (/(mennyi ideig|meddig|hány nap|hány hét|érvényes|határidő|recept|\d+\s*(nap|hét|hónap|óra)|napig|hetes)/.test(q)) {
-        return 'duration';
-      }
-      if (/(hatóanyag|gyógyszer|antibiotikum|mit adsz|mit alkalmaznál|melyik szer|cefovecin|amoxicillin|doxiciklin|meloxikám|atropin)/.test(q)) {
-        return 'drug';
-      }
-      if (/(kell-e|melyiknél|pyelonephritis|cirdc|mindkettő|egyik sem|indikált)/.test(q)) {
-        return 'decision';
-      }
-      if (/(dózis|adag|mg\/ttkg|ml\/kg|koncentráció|hőmérséklet|°c)/.test(q)) {
-        return 'quantity';
-      }
-      if (/(hatásmechanizmus|mechanizmus|antagonista|gátló|receptor)/.test(q)) {
-        return 'mechanism';
-      }
-      return 'general';
-    }
-
-    function stripMetaLanguage(text = '') {
-      let s = String(text || '').trim();
-      // Levágjuk a beékelődött másik kérdést (pl. "D.Kisallat tonsillitis... Cefovecinre emlekszem...")
-      s = s.replace(/(?:[A-D]\.?\s*)?[^.?!]*\?[^.?!]*(?:emlekszem|eml[eé]kszem|opci[oó]k|k[oö]z[uü]l)?/gi, ' ');
-      s = s.replace(/^(?:[A-D]\.\s*[-–—]?\s*)/i, '');
-      s = s.replace(/\s*(?:esetén|alkalmával)\s+melyik\s+megoldás\s+szerepel\s+a\s+jegyzetben\??$/i, ' esetén mit alkalmaznál?');
-      s = s.replace(/\s+(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban)\s+(?:szereplő|említett)\s+[^?]+\??$/i, '?');
-      s = s.replace(/\b(?:a jegyzetben|a dokumentumban|a forrásban|a doksiban|a szöveg alapján)\b/gi, '');
-      s = s.replace(/\s{2,}/g, ' ').trim();
-      return s;
-    }
-
-    function isExamOptionCoherent(optionText, domain, questionText) {
-      const t = String(optionText || '').trim();
-      if (!t || t.length < 2) return false;
-      // Soha ne legyen kérdés, más kérdésre utalás vagy "Question X Answer"
-      if (/[?？]/.test(t)) return false;
-      if (/^(?:[A-D]\.?\s*)?question\s*\d+\s*answer$/i.test(t)) return false;
-      if (/(mit adsz|melyiknél kell|emlekszem|eml[eé]kszem|opci[oó]k|k[oö]z[uü]l|tonsillitis|pharingitis|pyelonephritis|cirdc)/i.test(t)) return false;
-      if (t.toLowerCase() === String(questionText || '').trim().toLowerCase()) return false;
-
-      if (domain === 'duration') {
-        return /(nap|hét|hónap|óra|év|végtelen|korlátlan)/i.test(t) || /^\d+/.test(t);
-      }
-      if (domain === 'quantity') {
-        return /(\d|%|mg|ml|°c|ttkg|kg)/i.test(t);
-      }
-      return true;
-    }
-
-    function validateAndRepairExamQuestions(questions, fallbackSource = 'Feltöltött dokumentum') {
-      const list = Array.isArray(questions) ? questions : [];
-      const cleaned = [];
-
-      for (let idx = 0; idx < list.length; idx++) {
-        const rawQ = list[idx] || {};
-        const rawQuestion = String(rawQ.question || '').trim();
-        const cleanQuestion = stripMetaLanguage(rawQuestion);
-
-        // Tiltott placeholder / tartalom nélküli kérdések eldobása
-        if (!cleanQuestion || cleanQuestion.length < 6 || /^szakmai vizsgakérdés$/i.test(cleanQuestion)) {
-          continue;
-        }
-
-        const rawCorrect =
-          rawQ.correctAnswer ||
-          (Array.isArray(rawQ.options) ? rawQ.options.find(o => o.isCorrect)?.text : '') ||
-          '';
-        let correctText = stripMetaLanguage(rawCorrect);
-
-        const domain = classifyExamIntent(cleanQuestion, correctText);
-        const pool = EXAM_DOMAIN_POOLS[domain] || EXAM_DOMAIN_POOLS.general;
-
-        if (!isExamOptionCoherent(correctText, domain, cleanQuestion)) {
-          correctText = pool[0];
-        }
-
-        const rawOpts = Array.isArray(rawQ.options)
-          ? rawQ.options.map(o => stripMetaLanguage(typeof o === 'string' ? o : (o.text || '')))
-          : [];
-
-        const distractors = [];
-        for (const cand of rawOpts) {
-          if (!cand || cand.toLowerCase() === correctText.toLowerCase()) continue;
-          if (!isExamOptionCoherent(cand, domain, cleanQuestion)) continue;
-          if (!distractors.some(d => d.toLowerCase() === cand.toLowerCase())) {
-            distractors.push(cand);
-          }
-          if (distractors.length === 3) break;
-        }
-
-        for (const fallbackCand of pool) {
-          if (distractors.length === 3) break;
-          if (fallbackCand.toLowerCase() === correctText.toLowerCase()) continue;
-          if (!isExamOptionCoherent(fallbackCand, domain, cleanQuestion)) continue;
-          if (!distractors.some(d => d.toLowerCase() === fallbackCand.toLowerCase())) {
-            distractors.push(fallbackCand);
-          }
-        }
-
-        const rot = cleaned.length % 4;
-        const combined = [correctText, ...distractors.slice(0, 3)];
-        const rotated = combined.map((_, k) => combined[(k + rot) % combined.length]);
-        const correctIndex = rotated.indexOf(correctText);
-
-        let cleanExplanation = stripMetaLanguage(rawQ.explanation || '');
-        if (!cleanExplanation || /[?？]/.test(cleanExplanation)) {
-          cleanExplanation = `Helyes válasz: ${correctText}.`;
-        }
-
-        cleaned.push({
-          id: rawQ.id || `exam-v13-${cleaned.length}`,
-          question: cleanQuestion,
-          domain,
-          options: rotated.map((text, i) => ({ text, isCorrect: i === correctIndex })),
-          correctAnswer: correctText,
-          explanation: cleanExplanation,
-          source: rawQ.source || fallbackSource
-        });
-      }
-
-      return cleaned;
-    }
-
     function buildVetPrompt(docs, count, level) {
       const levelDesc = level === 'exam'
-        ? 'Állatorvosi szigorlat és államvizsga szintű (összetett klinikai esetek, differenciáldiagnosztika, racionális antimikrobiális terápia / stewardship, rezisztencia-kockázat, élelmezés-egészségügyi várakozási idő, hatásmechanizmus és faj-/életkorspecifikus ellenjavallatok)'
+        ? 'Állatorvosi szigorlat és államvizsga szintű (összetett klinikai esetek, differenciáldiagnosztika, racionális antimikrobiális terápia, rezisztencia-kockázat, hatásmechanizmus és faj-/életkorspecifikus ellenjavallatok)'
         : 'Állatorvosi kollokviumi szintű (pontos patomechanikai összefüggések, hatóanyag-csoportok, klinikai indikációk és kontraindikációk)';
 
       const corpusText = docs
@@ -2045,12 +1966,6 @@
 
       return [
         `Feladat: Állíts össze pontosan ${count} darab, magas színvonalú, magyar nyelvű, ${levelDesc} állatorvosi feleletválasztós vizsgakérdést a mellékelt tananyagok és kérdésbankok szakmai tartalmára építve.`,
-        `Szigorú vizsgáztatói követelmények:
-1. TILOS a felületes, mechanikus "Igaz-e, hogy..." vagy "Melyik jellemző tartozik ehhez: ..." típusú sablonkérdések gyártása, és TILOS a nyers jegyzetsorok szó szerinti bemásolása kérdésnek vagy válasznak.
-2. Minden kérdés legyen valódi egyetemi vizsgakérdés: klinikai szituáció, kórokozó–terápia választás, fajkülönbség (pl. kutya, macska, szarvasmarha, sertés, baromfi, ló), mellékhatás/toxicitás, várakozási idő vagy rezisztencia-szempont elemzése.
-3. Ha a forrásban rövid vagy félkész jegyzetsorok szerepelnek (pl. "Glasserella parasuisra mit adsz?", "Melyiknél kell mindenképpen AB?", "I/H..."), alakítsd át őket világos, egyértelmű, teljes mondatos vizsgakérdéssé és precíz válaszokká.
-4. Mind a 4 opció ("options") legyen szakmailag hihető, azonos stílusú és terjedelmű, egymástól egyértelműen elkülönülő állítás vagy hatóanyag/megoldás, pontosan 1 helyes válasszal ("correctIndex": 0..3).
-5. Az "explanation" mezőben adj pontos állatorvosi szakmai magyarázatot: miért helyes a kiválasztott opció, és miért hibásak a többiek, megjelölve a forrás dokumentumot.`,
         `Válaszolj KIZÁRÓLAG érvényes JSON objektummal ebben a formátumban:
 {"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]}`,
         corpusText
@@ -2064,7 +1979,6 @@
       if (/question\s*\d+\s*answer/i.test(t)) return true;
       if (/melyik állítás felel meg a\(z\)/i.test(t)) return true;
       if (/^(mind2|mind 2|egyik sem|nem válaszoltál|n\/a|-)$/i.test(t)) return true;
-      // Ha az opció egy kérdés (kérdőjellel végződik és más témáról kérdez), ne legyen opció
       if (t.endsWith('?') && t.length > 10) return true;
       if (qText && t.toLowerCase() === qText.toLowerCase()) return true;
       return false;
@@ -2111,20 +2025,12 @@
         addUnique(correctText);
         for (const o of opts) addUnique(o);
 
-        const isTrueFalseQ = /\b(igaz-e|igaz vagy hamis|hamis állítás|igaz állítás)\b/i.test(qText);
-        const domainPool = isTrueFalseQ
-          ? [
-              'Igaz — a megfogalmazott állítás pontos és helytálló',
-              'Hamis — a megfogalmazott állítás pontatlan vagy félrevezető',
-              'Csak kivételes esetben igaz, általánosítva hamis',
-              'A megadott formában nem igazolható egyértelműen'
-            ]
-          : [
-              'Amoxicillin / béta-laktám alapú célzott terápia',
-              'Doxiciklin / tetraciklin csoportú készítmény',
-              'Kizárólag tüneti és szupportív ellátás',
-              'Kombinált antimikrobiális és gyulladáscsökkentő protokoll'
-            ];
+        const domainPool = [
+          'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
+          'Szupportív folyadék-, elektrolit- és tüneti kezelés kiegészítő alkalmazása',
+          'Széles spektrumú empirikus szer alkalmazása rezisztencia-kontroll mellett',
+          'Antimikrobiális kezelés mellőzése, ha a kórkép nem bakteriális eredetű'
+        ];
 
         let dp = 0;
         while (uniqueOpts.length < 4 && dp < domainPool.length) {
@@ -2133,8 +2039,6 @@
 
         const finalFour = uniqueOpts.slice(0, 4);
         const baseCorrectIdx = Math.max(0, finalFour.findIndex(o => o.toLowerCase() === correctText.toLowerCase()));
-
-        // Keverjük meg a 4 opciót, hogy a helyes válasz ne mindig ugyanazon a helyen legyen
         const shift = (out.length + baseCorrectIdx) % 4;
         const rotated = finalFour.map((_, k) => finalFour[(k + shift) % 4]);
         const newCorrectIdx = rotated.findIndex(o => o.toLowerCase() === finalFour[baseCorrectIdx].toLowerCase());
@@ -2166,16 +2070,6 @@
           }
         } catch {}
       }
-
-      const arrStart = cleaned.indexOf('[');
-      const arrEnd = cleaned.lastIndexOf(']');
-      if (arrStart !== -1 && arrEnd !== -1 && arrEnd > arrStart) {
-        const arr = JSON.parse(cleaned.slice(arrStart, arrEnd + 1));
-        if (Array.isArray(arr) && arr.length > 0) {
-          return sanitizeQuizletQuestions(arr, fallbackSource, targetCount);
-        }
-      }
-
       throw new Error('Az AI válasza nem tartalmazott érvényes JSON kérdéslistát.');
     }
 
@@ -2190,7 +2084,6 @@
           .filter(l => l.length >= 6 && !isXmlNoiseText(l));
 
         for (const line of lines) {
-          // 1. Ha a dokumentumban kérdés szerepel (pl. "Glasserella parasuisra mit adsz?", "Melyiknél kell mindenképpen AB?")
           const qMatch = line.match(/^([^?]{5,180}\?)\s*(.*)$/);
           if (qMatch) {
             const qStr = qMatch[1].trim();
@@ -2199,7 +2092,6 @@
               ? rest.split(/[\/;|]+/).map(s => s.trim()).filter(s => s.length >= 2 && !s.endsWith('?'))
               : [];
             cards.push({
-              type: 'question',
               question: qStr,
               options: optsFromRest,
               answer: optsFromRest[0] || '',
@@ -2209,51 +2101,12 @@
             continue;
           }
 
-          // 2. Ha "Fogalom: leírás" vagy "Kórokozó - jellemző" típusú sor van -> Quizlet kérdés + Igaz/Hamis kártya
-          const pairMatch = line.match(/^([^:–—\-]{3,60})\s*(?::|–|—|\s-\s)\s*(.{6,200})$/);
-          if (pairMatch) {
-            const term = pairMatch[1].trim();
-            const detail = pairMatch[2].trim();
-            if (!term.endsWith('?')) {
-              allStatements.push(detail);
-              cards.push({
-                type: 'term',
-                question: `Melyik jellemző tartozik ehhez: ${term}?`,
-                options: [detail],
-                answer: detail,
-                explanation: `${term}: ${detail}`,
-                source: d.fileName
-              });
-              cards.push({
-                type: 'truefalse',
-                question: `Igaz-e, hogy "${term}" esetében a következő érvényes: ${detail}?`,
-                options: [
-                  'Igaz — ez a megállapítás megfelel a tananyagnak',
-                  'Hamis — ez eltér a tananyagban szereplő adattól',
-                  'Csak bizonyos esetekben igaz, általánosan hamis',
-                  'Nem egyértelmű a dokumentum alapján'
-                ],
-                answer: 'Igaz — ez a megállapítás megfelel a tananyagnak',
-                explanation: `${term}: ${detail}`,
-                source: d.fileName
-              });
-              continue;
-            }
-          }
-
-          // 3. Általános állításokból -> Igaz / Hamis Quizlet-kérdés
           if (line.length >= 16 && line.length <= 220) {
             allStatements.push(line);
             cards.push({
-              type: 'truefalse',
-              question: `Igaz-e a következő állítás? "${line}"`,
-              options: [
-                'Igaz — a tananyagban szereplő állítás',
-                'Hamis — téves vagy pontatlan állítás',
-                'Csak kiegészítő kezelésként értelmezhető',
-                'Ellenjavallt a leírt formában'
-              ],
-              answer: 'Igaz — a tananyagban szereplő állítás',
+              question: `Melyik állítás igazolható a(z) ${d.fileName} dokumentum alapján?`,
+              options: [line],
+              answer: line,
               explanation: `Forrás (${d.fileName}): ${line}`,
               source: d.fileName
             });
@@ -2265,44 +2118,6 @@
     }
 
     async function generateQuestionsWithAI(docs, count, level) {
-      if (this === null) {
-        const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
-        const vetDistractors = [
-          'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
-          'Szupportív folyadék-, elektrolit- és tüneti kezelés kiegészítő alkalmazása',
-          'Széles spektrumú empirikus szer alkalmazása rezisztencia-kontroll mellett',
-          'Antimikrobiális kezelés mellőzése, ha a kórkép nem bakteriális eredetű'
-        ];
-        const fallbackSource = docs.map(d => d.fileName).join(', ');
-        const rawQuestions = [];
-        for (let i = 0; i < count; i++) {
-          const card = cards.length > 0 ? cards[i % cards.length] : null;
-          const doc = docs[i % docs.length];
-          const cleanQ = card
-            ? card.question.replace(/^Igaz-e a következő állítás\?\s*"?/i, 'Melyik megállapítás igazolható a tananyag alapján a következő eset kapcsán: ').replace(/"$/, '').trim()
-            : `Melyik szempont érvényesül a(z) ${doc.fileName} tananyagban tárgyalt állatorvosi kórképek kezelésénél?`;
-          const distractors = [];
-          for (const st of allStatements) {
-            if (distractors.length >= 3) break;
-            if (!isBadOptionText(st, cleanQ) && st.toLowerCase() !== (card?.answer || '').toLowerCase() && !distractors.includes(st)) {
-              distractors.push(st);
-            }
-          }
-          for (const vd of vetDistractors) {
-            if (distractors.length >= 3) break;
-            if (!distractors.includes(vd)) distractors.push(vd);
-          }
-          const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer) ? card.answer : vetDistractors[0];
-          rawQuestions.push({
-            question: cleanQ,
-            options: [rightAns, ...distractors.slice(0, 3)],
-            correctIndex: 0,
-            explanation: card?.explanation || `Forrás: ${doc.fileName}.`,
-            source: card?.source || doc.fileName
-          });
-        }
-        return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Helyi vizsgagenerátor (AQ kulcs fallback)' };
-      }
       const selectedProvider = getAiProvider();
       const rawKey = getAiKey().trim();
       const effectiveProvider = rawKey.startsWith('sk-') && (selectedProvider === 'openai' || selectedProvider === 'auto')
@@ -2312,32 +2127,12 @@
       const prompt = buildVetPrompt(docs, count, level);
       const fallbackSource = docs.map(d => d.fileName).join(', ');
 
-      if (effectiveProvider === 'auto' && getToken()) {
-        try {
-          const res = await fetch(`${API_BASE}/api/ai/generate-quiz`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-            body: JSON.stringify({ prompt, count, level, docs })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const raw = data.text || data.result || JSON.stringify(data.questions || []);
-            const qs = parseAiQuestionsJson(raw, fallbackSource, count);
-            if (qs.length > 0) return { questions: qs, engine: 'Backend AI Proxy' };
-          }
-        } catch {}
-      }
-
-      if (effectiveProvider === 'gemini') {
-        if (!rawKey || (!rawKey.startsWith('AIza') && !rawKey.startsWith('AQ.'))) {
-          throw new Error('A Gemini módhoz érvényes Google AI Studio API kulcs (AIza... vagy AQ....) szükséges. Írd be a felső sávban és kattints az "AI kulcs mentése" gombra.');
-        }
+      if (effectiveProvider === 'gemini' && rawKey && (rawKey.startsWith('AIza') || rawKey.startsWith('AQ.'))) {
         const isAqKey = rawKey.startsWith('AQ.');
         const reqBody = JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
         });
-
         let res, data = {};
         if (isAqKey) {
           res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
@@ -2346,26 +2141,6 @@
             body: reqBody
           });
           data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            const qUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(rawKey)}`;
-            const res2 = await fetch(qUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: reqBody
-            });
-            const data2 = await res2.json().catch(() => ({}));
-            if (res2.ok) {
-              res = res2;
-              data = data2;
-            } else {
-              const errMsg = data2.error?.message || data.error?.message || `Gemini API hiba (${res2.status})`;
-              if (/OAuth2|API keys are not supported/i.test(errMsg)) {
-                showToast('A Google AI Studio "AQ..." kulcsot a Gemini REST végpont nem fogadja el Bearer/API kulcsként — helyi vizsgagenerátorra váltva.', 'info');
-                return await generateQuestionsWithAI.call(null, docs, count, level);
-              }
-              throw new Error(errMsg);
-            }
-          }
         } else {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(rawKey)}`;
           res = await fetch(url, {
@@ -2374,19 +2149,15 @@
             body: reqBody
           });
           data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error?.message || `Gemini API hiba (${res.status})`);
         }
-
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const qs = parseAiQuestionsJson(text, fallbackSource, count);
-        if (!qs.length) throw new Error('A Gemini nem adott vissza használható kérdést.');
-        return { questions: qs, engine: 'Gemini 3.5 Flash-Lite (Quizlet mód)' };
+        if (res.ok) {
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const qs = parseAiQuestionsJson(text, fallbackSource, count);
+          if (qs.length > 0) return { questions: qs, engine: 'Gemini 3.5 Flash-Lite' };
+        }
       }
 
-      if (selectedProvider === 'openai' || effectiveProvider === 'openai') {
-        if (!rawKey || !rawKey.startsWith('sk-')) {
-          throw new Error('A ChatGPT használatához érvényes OpenAI API kulcs (sk-...) szükséges. Írd be a felső sávban és kattints az "AI kulcs mentése" gombra.');
-        }
+      if ((selectedProvider === 'openai' || effectiveProvider === 'openai') && rawKey && rawKey.startsWith('sk-')) {
         const modelToUse = level === 'exam' ? 'gpt-4o' : 'gpt-4o-mini';
         const res = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
@@ -2396,23 +2167,19 @@
             temperature: 0.25,
             response_format: { type: 'json_object' },
             messages: [
-              {
-                role: 'system',
-                content: 'Tapasztalt állatorvosi vizsgáztató és klinikai szakoktató vagy. Magyar nyelvű, magas színvonalú, pontos állatorvosi feleletválasztós kérdéseket készítesz a megadott tananyagból. Mindig {"questions":[...]} JSON objektumot adj vissza.'
-              },
+              { role: 'system', content: 'Állatorvosi vizsgáztató vagy. Mindig {"questions":[...]} JSON objektumot adj vissza.' },
               { role: 'user', content: prompt }
             ]
           })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error?.message || `OpenAI / ChatGPT API hiba (${res.status})`);
-        const content = data.choices?.[0]?.message?.content || '{}';
-        const qs = parseAiQuestionsJson(content, fallbackSource, count);
-        if (!qs.length) throw new Error('A ChatGPT nem adott vissza használható kérdést.');
-        return { questions: qs, engine: `ChatGPT (${modelToUse})` };
+        if (res.ok) {
+          const content = data.choices?.[0]?.message?.content || '{}';
+          const qs = parseAiQuestionsJson(content, fallbackSource, count);
+          if (qs.length > 0) return { questions: qs, engine: `ChatGPT (${modelToUse})` };
+        }
       }
 
-      // Helyi vizsgagenerátor (kulcs nélkül): rendezett klinikai / szakmai feleletválasztós kérdések
       const { cards, allStatements } = buildQuizletCardsFromDocs(docs);
       const vetDistractors = [
         'Célzott antimikrobiális terápia a kórokozó és a faj érzékenysége alapján',
@@ -2425,57 +2192,29 @@
       for (let i = 0; i < count; i++) {
         const card = cards.length > 0 ? cards[i % cards.length] : null;
         const doc = docs[i % docs.length];
-        if (card) {
-          const cleanQ = card.question
-            .replace(/^Igaz-e a következő állítás\?\s*"?/i, 'Melyik megállapítás igazolható a tananyag alapján a következő eset kapcsán: ')
-            .replace(/^Igaz-e, hogy "([^"]+)" esetében a következő érvényes:\s*/i, (_, term) => `${term} esetén melyik állítás helytálló: `)
-            .replace(/^Melyik jellemző tartozik ehhez:\s*([^?]+)\?$/i, (_, term) => `Állatorvosi vizsgakérdés — ${term} kapcsán melyik állítás a legpontosabb?`)
-            .replace(/"$/,'')
-            .trim();
-
-          const distractors = [];
-          if (Array.isArray(card.options) && card.options.length > 1) {
-            for (let k = 1; k < card.options.length && distractors.length < 3; k++) {
-              if (!isBadOptionText(card.options[k], cleanQ)) distractors.push(card.options[k]);
-            }
+        const cleanQ = card ? card.question : `Melyik szempont érvényesül a(z) ${doc.fileName} tananyagban?`;
+        const distractors = [];
+        for (const st of allStatements) {
+          if (distractors.length >= 3) break;
+          if (!isBadOptionText(st, cleanQ) && st.toLowerCase() !== (card?.answer || '').toLowerCase() && !distractors.includes(st)) {
+            distractors.push(st);
           }
-          for (const st of allStatements) {
-            if (distractors.length >= 3) break;
-            if (!isBadOptionText(st, cleanQ) && st.toLowerCase() !== (card.answer || '').toLowerCase() && !distractors.includes(st)) {
-              distractors.push(st);
-            }
-          }
-          for (const vd of vetDistractors) {
-            if (distractors.length >= 3) break;
-            if (!distractors.includes(vd)) distractors.push(vd);
-          }
-
-          const rightAns = !isBadOptionText(card.answer, cleanQ) && card.answer ? card.answer : vetDistractors[0];
-          rawQuestions.push({
-            question: cleanQ,
-            options: [rightAns, ...distractors.slice(0, 3)],
-            correctIndex: 0,
-            explanation: card.explanation,
-            source: card.source
-          });
-        } else {
-          rawQuestions.push({
-            question: `Melyik szempont érvényesül a(z) ${doc.fileName} tananyagban tárgyalt állatorvosi kórképek kezelésénél?`,
-            options: [
-              vetDistractors[0],
-              vetDistractors[1],
-              vetDistractors[2],
-              vetDistractors[3]
-            ],
-            correctIndex: 0,
-            explanation: `Forrás: ${doc.fileName}. A racionális állatorvosi ellátás alapja a kórokozó, az állatfaj és a klinikai állapot együttes mérlegelése.`,
-            source: doc.fileName
-          });
         }
+        for (const vd of vetDistractors) {
+          if (distractors.length >= 3) break;
+          if (!distractors.includes(vd)) distractors.push(vd);
+        }
+        const rightAns = (!isBadOptionText(card?.answer || '', cleanQ) && card?.answer) ? card.answer : vetDistractors[0];
+        rawQuestions.push({
+          question: cleanQ,
+          options: [rightAns, ...distractors.slice(0, 3)],
+          correctIndex: 0,
+          explanation: card?.explanation || `Forrás: ${doc.fileName}.`,
+          source: card?.source || doc.fileName
+        });
       }
 
-      const qs = sanitizeQuizletQuestions(rawQuestions, fallbackSource, count);
-      return { questions: qs, engine: 'Helyi vizsgagenerátor (kulcs nélkül)' };
+      return { questions: sanitizeQuizletQuestions(rawQuestions, fallbackSource, count), engine: 'Helyi vizsgagenerátor' };
     }
 
     async function updatePtPoolInfo() {
@@ -2500,9 +2239,7 @@
     }
 
     function openPracticeTestModal() {
-      const prov = getAiProvider();
-      const hasKey = !!getAiKey();
-      document.getElementById('ptModeBadge').textContent = `AI: ${prov}${hasKey ? ' (kulcs aktív)' : ''}`;
+      applyRoleVisibilityRules();
       document.getElementById('ptSetupForm').classList.remove('hidden');
       document.getElementById('ptRunner').classList.add('hidden');
       document.getElementById('ptResults').classList.add('hidden');
@@ -2526,23 +2263,31 @@
       aiProviderSelect.value = getAiProvider();
 
       document.getElementById('saveTokenBtn').onclick = () => {
+        if (!isSuperAdminUser()) {
+          showToast('Csak a GXOP3P fiók módosíthatja az API tokent.', 'error');
+          return;
+        }
         const val = tokenInput.value.trim();
-        if (!val) sessionStorage.removeItem('atextr4_token');
-        else sessionStorage.setItem('atextr4_token', val);
-        showToast(val ? 'API token elmentve.' : 'API token törölve.', 'success');
+        writeSharedAiConfig({ provider: getAiProvider(), aiKey: getAiKey(), token: val });
+        showToast(val ? 'API token véglegesen elmentve minden felhasználónak.' : 'API token törölve.', 'success');
       };
 
       document.getElementById('saveAiKeyBtn').onclick = () => {
+        if (!isSuperAdminUser()) {
+          showToast('Csak a GXOP3P fiók módosíthatja az AI kulcsot.', 'error');
+          return;
+        }
         const val = aiKeyInput.value.trim();
         const prov = aiProviderSelect.value;
-        sessionStorage.setItem('atextr4_ai_provider', prov);
-        if (!val) sessionStorage.removeItem('atextr4_ai_key');
-        else sessionStorage.setItem('atextr4_ai_key', val);
-        showToast(`AI beállítás mentve (${prov}).`, 'success');
+        writeSharedAiConfig({ provider: prov, aiKey: val, token: getToken() });
+        applyRoleVisibilityRules();
+        showToast(`AI kulcs és beállítás véglegesen mentve (${prov}).`, 'success');
       };
 
       aiProviderSelect.onchange = () => {
-        sessionStorage.setItem('atextr4_ai_provider', aiProviderSelect.value);
+        if (!isSuperAdminUser()) return;
+        writeSharedAiConfig({ provider: aiProviderSelect.value, aiKey: getAiKey(), token: getToken() });
+        applyRoleVisibilityRules();
       };
 
       try {
@@ -2579,7 +2324,11 @@
 
       const enterApp = async (method, email = '') => {
         state.authMethod = method;
-        state.currentUserEmail = email;
+        state.currentUserEmail = (email || '').trim().toUpperCase();
+        if (state.currentUserEmail === SUPER_ADMIN_NEPTUN) {
+          state.isAdmin = true;
+          state.adminLabel = `Főadminisztrátor (${SUPER_ADMIN_NEPTUN})`;
+        }
         document.getElementById('authScreen').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
         updateAdminUIState();
@@ -2619,7 +2368,7 @@
           return;
         }
         const user = state.registeredUsers.find(u => (u.neptun || u.email || '').toUpperCase() === neptun);
-        if (!user) {
+        if (!user && neptun !== SUPER_ADMIN_NEPTUN) {
           errText.textContent = 'Ez a NEPTUN kód még nincs beregisztrálva! Válaszd a Regisztráció fület.';
           errBox.classList.remove('hidden');
           return;
@@ -2674,7 +2423,7 @@
         e.preventDefault();
         if (document.getElementById('adminCodeInput').value.trim() === MASTER_ADMIN_CODE) {
           state.isAdmin = true;
-          state.adminLabel = 'Főadminisztrátor';
+          state.adminLabel = state.currentUserEmail === SUPER_ADMIN_NEPTUN ? `Főadminisztrátor (${SUPER_ADMIN_NEPTUN})` : 'Adminisztrátor';
           document.getElementById('adminLoginError').classList.add('hidden');
           updateAdminUIState();
           renderAll();
@@ -2824,7 +2573,14 @@
           state.practiceTest.questions = questions;
           state.practiceTest.answers = [];
           state.practiceTest.currentIndex = 0;
-          document.getElementById('ptModeBadge').textContent = `AI: ${engine}`;
+
+          if (state.isAdmin) {
+            document.getElementById('ptModeBadge').textContent = `AI: ${engine}`;
+            document.getElementById('ptModeBadge').classList.remove('hidden');
+          } else {
+            document.getElementById('ptModeBadge').textContent = '';
+            document.getElementById('ptModeBadge').classList.add('hidden');
+          }
 
           document.getElementById('ptSetupForm').classList.add('hidden');
           document.getElementById('ptRunner').classList.remove('hidden');
@@ -2833,7 +2589,9 @@
             const idx = state.practiceTest.currentIndex;
             const q = state.practiceTest.questions[idx];
             document.getElementById('ptProgressText').textContent = `${idx + 1} / ${state.practiceTest.questions.length}. kérdés`;
-            document.getElementById('ptQuestionSource').textContent = `Forrás: ${q.source} • ${engine}`;
+            document.getElementById('ptQuestionSource').textContent = state.isAdmin
+              ? `Forrás: ${q.source} • ${engine}`
+              : `Forrás: ${q.source}`;
             document.getElementById('ptQuestionText').textContent = q.question;
             const box = document.getElementById('ptOptionsBox');
             box.innerHTML = q.options.map((o, oi) => `
