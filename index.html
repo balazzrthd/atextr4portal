@@ -2181,7 +2181,7 @@
         const isAqKey = rawKey.startsWith('AQ.');
         const reqBody = JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'json_object', temperature: 0.35 }
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
         });
 
         let res, data = {};
