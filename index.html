@@ -76,7 +76,8 @@
       </button>
     </div>
   </div>
-<!-- Értesítési (Toast) konténer -->
+
+  <!-- Értesítési (Toast) konténer -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- ==================== 1. BELÉPŐKAPU (3 FÜL) ==================== -->
@@ -689,9 +690,60 @@
   <script>
     const DEFAULT_API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:8787' : 'https://atextr4-api.onrender.com';
     const SITE_PASSWORD = 'kutyafasz13';
+    const SECRET_REGISTRATION_PASS = SITE_PASSWORD;
     const MASTER_ADMIN_CODE = 'admin123';
     const SUPER_ADMIN_NEPTUN = 'GXOP3P';
     const SHARED_PROXY_CONFIG_KEY = 'atextr4_shared_proxy_config_v1';
+
+    const LS_REGISTERED_USERS = 'atextr4_registered_users_v1';
+    const LS_ADMIN_APPS = 'atextr4_admin_apps_v1';
+    const LS_TEST_HISTORY = 'atextr4_test_history_v1';
+
+    const DB_NAME = 'atextr4_portal_db_v1';
+    const DB_VERSION = 2;
+    const STORE_SUBJECTS = 'subjects';
+    const STORE_BANKS = 'banks';
+    const STORE_FOLDERS = 'folders';
+
+    const ALLOWED_UPLOAD_EXTENSIONS = [
+      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv',
+      'jpg', 'jpeg', 'png', 'webp', 'gif',
+      'txt', 'md', 'json', 'zip', 'rar', '7z'
+    ];
+
+    const state = {
+      db: null,
+      authMethod: null,
+      currentUserEmail: '',
+      isAdmin: false,
+      adminLabel: '',
+      selectedYear: 3,
+      selectedSemester: 1,
+      selectedFolder: 'question_banks',
+      selectedSubjectId: null,
+      selectedSubfolderId: null,
+      searchQuery: '',
+      editingSubjectId: null,
+      previewObjectUrl: null,
+      expandedYears: new Set([3]),
+      subjects: [],
+      folders: [],
+      banks: [],
+      registeredUsers: [],
+      applications: [],
+      testHistory: [],
+      selectedHistorySubject: '__ALL__',
+      practiceTest: {
+        questions: [],
+        answers: [],
+        currentIndex: 0
+      }
+    };
+
+    function isSuperAdminUser() {
+      return (state.currentUserEmail || '').trim().toUpperCase() === SUPER_ADMIN_NEPTUN;
+    }
+
     let serverKeyConfigured = false;
 
     function normalizeProxyBase(rawUrl = '') {
@@ -758,7 +810,10 @@
       const cfg = readSharedProxyConfig();
       const statusBadge = document.getElementById('proxyKeyStatusBadge');
       try {
-        const res = await fetch(`${cfg.proxyBase}/api/status`, { method: 'GET' });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2000);
+        const res = await fetch(`${cfg.proxyBase}/api/status`, { method: 'GET', signal: controller.signal });
+        clearTimeout(timer);
         if (res.ok) {
           const data = await res.json().catch(() => ({}));
           const configured = Boolean(data.configured ?? data.hasKey ?? cfg.hasServerKey);
@@ -1813,19 +1868,6 @@
         : `<p class="text-xs text-slate-400 text-center py-6">Nincs beérkezett jelentkezés.</p>`;
     }
 
-    function blobToBase64(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result || '');
-          const idx = res.indexOf(',');
-          resolve(idx >= 0 ? res.slice(idx + 1) : res);
-        };
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(blob);
-      });
-    }
-
     function isXmlNoiseText(s = '') {
       const t = s.trim();
       if (!t) return true;
@@ -1842,6 +1884,10 @@
         const txt = (await rec.blob.text()).trim();
         return txt || fallbackMetaText;
       }
+
+      const isPdf = lower.endsWith('.pdf') || (rec.mimeType || '').includes('pdf');
+      const isDocx = lower.endsWith('.docx') || (rec.mimeType || '').includes('wordprocessingml');
+      const isZipLike = isDocx || /\.(xlsx|pptx|zip)$/i.test(lower);
 
       if (isZipLike && typeof window.JSZip !== 'undefined') {
         try {
@@ -1931,23 +1977,6 @@
       return { docs, candidateCount: candidates.length };
     }
 
-    function buildVetPrompt(docs, count, level) {
-      const levelDesc = level === 'exam'
-        ? 'Állatorvosi szigorlat és államvizsga szintű (összetett klinikai esetek, differenciáldiagnosztika, racionális antimikrobiális terápia, rezisztencia-kockázat, hatásmechanizmus és faj-/életkorspecifikus ellenjavallatok)'
-        : 'Állatorvosi kollokviumi szintű (pontos patomechanikai összefüggések, hatóanyag-csoportok, klinikai indikációk és kontraindikációk)';
-
-      const corpusText = docs
-        .map((d, i) => `=== FORRÁS ${i + 1}: ${d.fileName} ===\n${d.text}`)
-        .join('\n\n');
-
-      return [
-        `Feladat: Állíts össze pontosan ${count} darab, magas színvonalú, magyar nyelvű, ${levelDesc} állatorvosi feleletválasztós vizsgakérdést a mellékelt tananyagok és kérdésbankok szakmai tartalmára építve.`,
-        `Válaszolj KIZÁRÓLAG érvényes JSON objektummal ebben a formátumban:
-{"questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"...","source":"fájlnév"}]}`,
-        corpusText
-      ].join('\n\n');
-    }
-
     function isBadOptionText(opt = '', qText = '') {
       const t = String(opt || '').replace(/\s+/g, ' ').trim();
       if (!t || t.length < 2) return true;
@@ -2032,21 +2061,6 @@
       }
 
       return out;
-    }
-
-    function parseAiQuestionsJson(rawText, fallbackSource, targetCount = 8) {
-      const cleaned = String(rawText || '').replace(/```json|```/gi, '').trim();
-      const objStart = cleaned.indexOf('{');
-      const objEnd = cleaned.lastIndexOf('}');
-      if (objStart !== -1 && objEnd !== -1 && objEnd > objStart) {
-        try {
-          const parsedObj = JSON.parse(cleaned.slice(objStart, objEnd + 1));
-          if (Array.isArray(parsedObj.questions) && parsedObj.questions.length > 0) {
-            return sanitizeQuizletQuestions(parsedObj.questions, fallbackSource, targetCount);
-          }
-        } catch {}
-      }
-      throw new Error('Az AI válasza nem tartalmazott érvényes JSON kérdéslistát.');
     }
 
     function buildQuizletCardsFromDocs(docs) {
@@ -2205,7 +2219,7 @@
       aiProviderSelect.value = initialCfg.provider;
       tokenInput.value = '';
       aiKeyInput.value = '';
-      refreshServerKeyStatus();
+      refreshServerKeyStatus().catch(() => {});
 
       document.getElementById('saveTokenBtn').onclick = () => {
         if (!isSuperAdminUser()) {
@@ -2217,7 +2231,7 @@
           proxyBase: proxyUrlInput.value.trim() || DEFAULT_API_BASE,
           provider: aiProviderSelect.value
         });
-        refreshServerKeyStatus();
+        refreshServerKeyStatus().catch(() => {});
         showToast('Proxy beállítás és admin token elmentve.', 'success');
       };
 
@@ -2295,11 +2309,14 @@
         if (state.currentUserEmail === SUPER_ADMIN_NEPTUN) {
           state.isAdmin = true;
           state.adminLabel = `Főadminisztrátor (${SUPER_ADMIN_NEPTUN})`;
+        } else if (method === 'secret') {
+          state.isAdmin = false;
+          state.adminLabel = '';
         }
         document.getElementById('authScreen').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
         updateAdminUIState();
-        await refreshServerKeyStatus();
+        refreshServerKeyStatus().catch(() => {});
         await refreshData();
       };
 
@@ -2372,6 +2389,23 @@
         saveRegisteredUsers();
         showToast(`Sikeres regisztráció (${neptun})!`, 'success');
         await enterApp('account', neptun);
+      };
+
+      document.getElementById('mobileSidebarBtn').onclick = () => {
+        document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        document.getElementById('sidebarBackdrop').classList.toggle('hidden');
+      };
+      document.getElementById('sidebarBackdrop').onclick = () => {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebarBackdrop').classList.add('hidden');
+      };
+      document.getElementById('brandHomeBtn').onclick = (e) => {
+        e.preventDefault();
+        state.selectedSubjectId = null;
+        state.selectedSubfolderId = null;
+        state.searchQuery = '';
+        document.getElementById('searchInput').value = '';
+        renderAll();
       };
 
       document.getElementById('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderAll(); };
@@ -2507,6 +2541,13 @@
         await handleBankFileUpload(subjectId, files, folder, folderId);
         document.getElementById('adminUploadModal').classList.add('hidden');
       };
+
+      document.querySelectorAll('.pt-q-preset').forEach(btn => {
+        btn.onclick = () => { document.getElementById('ptCountInput').value = btn.dataset.ptQ; };
+      });
+      document.querySelectorAll('.pt-t-preset').forEach(btn => {
+        btn.onclick = () => { document.getElementById('ptMinutesInput').value = btn.dataset.ptT; };
+      });
 
       document.getElementById('headerPracticeTestBtn').onclick = openPracticeTestModal;
       document.getElementById('practiceTestTriggerBtn').onclick = openPracticeTestModal;
